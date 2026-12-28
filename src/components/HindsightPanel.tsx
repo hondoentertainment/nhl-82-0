@@ -26,7 +26,7 @@ export function HindsightPanel({
       <p className="section-label">What your spins could have won</p>
       {best.matched ? (
         <p className="toast" data-testid="hindsight-matched">
-          No other six from your spins wins more games. You drafted it perfectly.
+          We could not find a six in your spins that wins more games. Great draft.
         </p>
       ) : (
         <>

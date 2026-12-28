@@ -15,6 +15,38 @@ test.describe('draft safety and feedback', () => {
     await page.getByTestId('resume-continue').click();
     await expect(page.getByTestId('round-meta')).toContainText('Round 2');
     await expect(page.locator('.slot-name').first()).toHaveText(drafted!);
+
+    await page.getByTestId('undo-pick').click();
+    await expect(page.getByTestId('round-meta')).toContainText('Round 1');
+    await expect(page.locator('.slot-name')).toHaveCount(0);
+  });
+
+  test('starting another mode keeps the unfinished draft', async ({ page }) => {
+    await openApp(page);
+    for (const mode of ['classic', 'iceiq']) {
+      await page.getByTestId(`mode-${mode}`).click();
+      await page.getByTestId('spin-button').click();
+      await page.locator('[data-testid^="draft-"]').first().click();
+      await page.getByTestId('quit').click();
+    }
+    await expect(page.getByTestId('resume-draft')).toHaveCount(2);
+    await expect(page.getByTestId('resume-draft').first()).toContainText('Classic');
+  });
+
+  test('a slow challenge post does not clear the friend form', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/challenge-board*', async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.fulfill({ status: 503, json: { error: 'down' } });
+    });
+    await openApp(page);
+    await page.getByTestId('challenge-new').click();
+    await playFullDraft(page);
+    await page.getByTestId('rematch-name').fill('Sam');
+    release();
+    await expect(page.getByTestId('board-failed')).toBeVisible();
+    await expect(page.getByTestId('rematch-name')).toHaveValue('Sam');
   });
 
   test('Daily resumes its one attempt instead of restarting', async ({ page }) => {

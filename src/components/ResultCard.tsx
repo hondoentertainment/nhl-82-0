@@ -222,7 +222,7 @@ export function ResultCard() {
 
       {state.challengeCode && (
         <div style={{ marginTop: '1.5rem' }}>
-          <RematchBoard key={state.boardStatus} code={state.challengeCode} />
+          <RematchBoard refreshKey={state.boardStatus} code={state.challengeCode} />
         </div>
       )}
 

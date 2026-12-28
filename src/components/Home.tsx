@@ -7,7 +7,7 @@ import {
 import { isDailyCompletedToday, loadDailyRecord, utcDateKey } from '../game/daily';
 import { formatSalary, SALARY_CAP_M } from '../game/salary';
 import { MODE_LABELS, ROUNDS } from '../config/constants';
-import { clearDraft, loadDraft } from '../game/draftSave';
+import { clearDraft, loadDraft, loadOpenDrafts } from '../game/draftSave';
 import { useGame } from '../state/gameStore';
 import { DailyHistoryStrip } from './DailyHistory';
 import { DisplayNameField } from './DisplayNameField';
@@ -21,7 +21,7 @@ export function Home() {
   const career = loadCareer();
   const streak = displayDailyStreak(career);
   const dailyDraft = loadDraft('daily');
-  const [savedDraft, setSavedDraft] = useState(() => loadDraft('other'));
+  const [openDrafts, setOpenDrafts] = useState(loadOpenDrafts);
   const [challengeCode, setChallengeCode] = useState('');
   const [challengeError, setChallengeError] = useState<string | null>(null);
 
@@ -53,8 +53,8 @@ export function Home() {
       <p className="lede">
         Spin a franchise and decade, fill six positions, and see if your roster can go undefeated.
       </p>
-      {savedDraft && (
-        <div className="resume-card" data-testid="resume-draft">
+      {openDrafts.map((savedDraft) => (
+        <div key={savedDraft.mode} className="resume-card" data-testid="resume-draft">
           <p>
             <strong>{MODE_LABELS[savedDraft.mode]} draft in progress</strong>
             <br />
@@ -65,7 +65,7 @@ export function Home() {
               type="button"
               className="btn btn-primary"
               data-testid="resume-continue"
-              onClick={() => resumeDraft('other')}
+              onClick={() => resumeDraft(savedDraft.mode)}
             >
               Resume
             </button>
@@ -74,15 +74,15 @@ export function Home() {
               className="btn btn-ghost"
               data-testid="resume-discard"
               onClick={() => {
-                clearDraft('other');
-                setSavedDraft(null);
+                clearDraft(savedDraft.mode);
+                setOpenDrafts(loadOpenDrafts());
               }}
             >
               Discard
             </button>
           </div>
         </div>
-      )}
+      ))}
       <InstallTip />
       <DailyHistoryStrip compact />
       <DisplayNameField compact />

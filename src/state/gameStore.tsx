@@ -39,9 +39,8 @@ import {
   clearDraft,
   loadDraft,
   saveDraft,
-  slotFor,
-  type DraftSlot,
   type SavedDraft,
+  type UndoPoint,
 } from '../game/draftSave';
 import { tryAddLeaderboardEntry } from '../game/leaderboard';
 import { simulateCup } from '../game/playoffs';
@@ -100,13 +99,8 @@ interface GameState {
   boardStatus: BoardStatus;
 }
 
-interface LastPickSnapshot {
+interface LastPickSnapshot extends UndoPoint {
   roster: RosterSlot[];
-  spin: SpinResult;
-  round: number;
-  teamSkips: number;
-  decadeSkips: number;
-  randSeed: number;
   picks: SubmittedPick[];
   spins: SpinResult[];
 }
@@ -252,10 +246,20 @@ function reducer(state: GameState, action: Action): GameState {
       };
     }
     case 'RESUME': {
-      const { draft } = action;
+      const { undo, ...draft } = action.draft;
+      const picks = draft.picks.slice(0, -1);
+      const lastPosition = draft.picks.at(-1)?.position;
       return {
         ...initialState,
         ...draft,
+        lastPick: undo && {
+          ...undo,
+          picks,
+          spins: draft.spins.slice(0, -1),
+          roster: action.roster.map((slot) =>
+            slot.position === lastPosition ? { ...slot, player: null } : slot,
+          ),
+        },
         screen: draft.picks.length === POSITIONS.length ? 'reveal' : 'draft',
         roster: action.roster,
         showStats: showsStats(draft.mode),
@@ -400,7 +404,7 @@ interface GameContextValue {
   state: GameState;
   startGame: (mode: GameMode, franchiseId?: string, challengeCode?: string) => void;
   startEraLock: (decade: Decade) => void;
-  resumeDraft: (slot: DraftSlot) => void;
+  resumeDraft: (mode: GameMode) => void;
   beginFranchiseSelect: () => void;
   beginDecadeSelect: () => void;
   spin: () => void;
@@ -447,19 +451,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
       lockedFranchiseId: state.lockedFranchiseId,
       lockedDecade: state.lockedDecade,
       challengeCode: state.challengeCode,
+      undo: state.lastPick && {
+        spin: state.lastPick.spin,
+        round: state.lastPick.round,
+        teamSkips: state.lastPick.teamSkips,
+        decadeSkips: state.lastPick.decadeSkips,
+        randSeed: state.lastPick.randSeed,
+      },
     });
   }, [state]);
 
-  const resumeDraft = useCallback((slot: DraftSlot) => {
+  const resumeDraft = useCallback((mode: GameMode) => {
     const generation = ++startGeneration.current;
     void ensurePool().then(() => {
       if (generation !== startGeneration.current) return;
-      const draft = loadDraft(slot);
+      const draft = loadDraft(mode);
       const roster = draft && rosterFromPicks(draft.picks);
       if (draft && roster) dispatch({ type: 'RESUME', draft, roster });
       else {
-        clearDraft(slot);
-        dispatch(slot === 'daily' ? { type: 'START', mode: 'daily' } : { type: 'RESET' });
+        clearDraft(mode);
+        dispatch(mode === 'daily' ? { type: 'START', mode: 'daily' } : { type: 'RESET' });
       }
     });
   }, []);
@@ -629,7 +640,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
 
-    clearDraft(slotFor(mode));
+    clearDraft(mode);
     dispatch({ type: 'SET_RESULT', result, madeLeaderboard, newAchievements });
     // The season is already decided, so a slow network must not hold it back.
     void postResult().then((rank) => {

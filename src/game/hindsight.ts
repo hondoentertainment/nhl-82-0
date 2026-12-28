@@ -7,12 +7,15 @@ import { getAvailablePlayers, personKey } from './spin';
 export interface Hindsight {
   wins: number;
   roster: RosterSlot[];
-  /** No better six was found than the one that was drafted. */
+  /** The search, which is broad but not exhaustive, found no six with more wins. */
   matched: boolean;
 }
 
 /** Orders refined with second choices, where chemistry can beat raw rating. */
 const REFINED_ORDERS = 12;
+
+/** Every top choice, then each one swapped for its runner-up in turn. */
+const SINGLE_SWAPS = [0, ...POSITIONS.map((_, i) => 1 << i)];
 
 /**
  * Challenge codes can be replayed, so showing the answer would spoil the rematch
@@ -79,7 +82,10 @@ export function bestSixFromSpins(
   };
 
   const orders = permutations(POSITIONS)
-    .map((order) => ({ order, strength: tryOrder(order, 0) }))
+    .map((order) => ({
+      order,
+      strength: Math.max(...SINGLE_SWAPS.map((picks) => tryOrder(order, picks))),
+    }))
     .sort((a, b) => b.strength - a.strength)
     .slice(0, REFINED_ORDERS);
   for (const { order } of orders) {

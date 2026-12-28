@@ -8,6 +8,14 @@ import type { SpinResult } from '../types/game';
 import { utcDateKey } from './daily';
 import type { SubmittedPick } from './verifyRun';
 
+export interface UndoPoint {
+  spin: SpinResult;
+  round: number;
+  teamSkips: number;
+  decadeSkips: number;
+  randSeed: number;
+}
+
 /**
  * An unfinished draft, so a refresh or an accidental Quit does not lose it.
  * Players are stored by id and looked up again on resume.
@@ -25,16 +33,14 @@ export interface SavedDraft {
   lockedFranchiseId: string | null;
   lockedDecade: Decade | null;
   challengeCode: string | null;
+  /** What Undo returns to; its roster is the picks without the last one. */
+  undo: UndoPoint | null;
 }
 
-/** Daily keeps its own slot so another mode cannot overwrite the one attempt. */
-export type DraftSlot = 'daily' | 'other';
+/** One unfinished draft per mode, so starting another mode never replaces it. */
+type SavedDrafts = Partial<Record<GameMode, SavedDraft>>;
 
-export function slotFor(mode: GameMode): DraftSlot {
-  return mode === 'daily' ? 'daily' : 'other';
-}
-
-function readAll(): Partial<Record<DraftSlot, SavedDraft>> {
+function readAll(): SavedDrafts {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.drafts);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
@@ -44,7 +50,7 @@ function readAll(): Partial<Record<DraftSlot, SavedDraft>> {
   }
 }
 
-function writeAll(drafts: Partial<Record<DraftSlot, SavedDraft>>): void {
+function writeAll(drafts: SavedDrafts): void {
   try {
     localStorage.setItem(STORAGE_KEYS.drafts, JSON.stringify(drafts));
   } catch {
@@ -52,20 +58,28 @@ function writeAll(drafts: Partial<Record<DraftSlot, SavedDraft>>): void {
   }
 }
 
-export function loadDraft(slot: DraftSlot, today = utcDateKey()): SavedDraft | null {
-  const draft = readAll()[slot];
+export function loadDraft(mode: GameMode, today = utcDateKey()): SavedDraft | null {
+  const draft = readAll()[mode];
   if (!draft || !Array.isArray(draft.picks) || !Array.isArray(draft.spins)) return null;
   if (draft.picks.length > POSITIONS.length) return null;
-  if (slot === 'daily' && draft.dateKey !== today) return null;
+  if (mode === 'daily' && draft.dateKey !== today) return null;
   return draft;
 }
 
-export function saveDraft(draft: SavedDraft): void {
-  writeAll({ ...readAll(), [slotFor(draft.mode)]: draft });
+/** Every unfinished draft except Daily, which resumes from its own card. */
+export function loadOpenDrafts(): SavedDraft[] {
+  return (Object.keys(readAll()) as GameMode[])
+    .filter((mode) => mode !== 'daily')
+    .map((mode) => loadDraft(mode))
+    .filter((draft) => draft !== null);
 }
 
-export function clearDraft(slot: DraftSlot): void {
+export function saveDraft(draft: SavedDraft): void {
+  writeAll({ ...readAll(), [draft.mode]: draft });
+}
+
+export function clearDraft(mode: GameMode): void {
   const drafts = readAll();
-  delete drafts[slot];
+  delete drafts[mode];
   writeAll(drafts);
 }
