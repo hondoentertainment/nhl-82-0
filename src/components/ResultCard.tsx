@@ -6,6 +6,7 @@ import { challengeShareUrl } from '../game/challenge';
 import { formatTapeLine } from '../game/seasonTape';
 import { useGame } from '../state/gameStore';
 import { Confetti } from './Confetti';
+import { HindsightPanel } from './HindsightPanel';
 import { RematchBoard } from './RematchBoard';
 import { RosterBoard } from './RosterBoard';
 import { ShareCard } from './ShareCard';
@@ -32,7 +33,7 @@ function buildShareText(
 }
 
 export function ResultCard() {
-  const { state, goHome, startGame, startEraLock, modeLabel, setScreen } = useGame();
+  const { state, goHome, startGame, startEraLock, modeLabel, setScreen, submitToBoard } = useGame();
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const result = state.result;
@@ -94,6 +95,19 @@ export function ResultCard() {
             Global daily rank: #{state.dailyRank}
           </p>
         )}
+        {state.boardStatus === 'sending' && (
+          <p className="board-status" role="status">
+            Posting to the shared board…
+          </p>
+        )}
+        {state.boardStatus === 'failed' && (
+          <div className="board-status" role="status" data-testid="board-failed">
+            <p>Your result is saved here, but it did not reach the shared board.</p>
+            <button type="button" className="btn btn-secondary" onClick={() => void submitToBoard()}>
+              Try again
+            </button>
+          </div>
+        )}
         {state.challengeCode && (
           <p className="toast" data-testid="result-challenge-code">
             Challenge code: {state.challengeCode}
@@ -133,6 +147,15 @@ export function ResultCard() {
           </ul>
         </div>
       </div>
+
+      {state.mode && (
+        <HindsightPanel
+          spins={state.spins}
+          roster={state.roster}
+          mode={state.mode}
+          wins={result.wins}
+        />
+      )}
 
       {result.chemistryNotes && result.chemistryNotes.length > 0 && (
         <div className="panel" data-testid="chemistry-notes" style={{ marginTop: '1.5rem' }}>
@@ -199,7 +222,7 @@ export function ResultCard() {
 
       {state.challengeCode && (
         <div style={{ marginTop: '1.5rem' }}>
-          <RematchBoard code={state.challengeCode} />
+          <RematchBoard refreshKey={state.boardStatus} code={state.challengeCode} />
         </div>
       )}
 
@@ -244,7 +267,7 @@ export function ResultCard() {
                   ? startGame('challenge', undefined, state.challengeCode)
                   : state.mode === 'eralock' && state.lockedDecade
                     ? startEraLock(state.lockedDecade)
-                    : startGame(state.mode!)
+                    : startGame(state.mode!, state.lockedFranchiseId ?? undefined)
               }
             >
               Play again

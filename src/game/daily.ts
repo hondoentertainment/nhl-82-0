@@ -21,7 +21,11 @@ export function loadDailyRecord(): DailyRecord | null {
 }
 
 export function saveDailyRecord(record: DailyRecord): void {
-  localStorage.setItem(STORAGE_KEYS.daily, JSON.stringify(record));
+  try {
+    localStorage.setItem(STORAGE_KEYS.daily, JSON.stringify(record));
+  } catch {
+    /* storage blocked or full */
+  }
 }
 
 export function isDailyCompletedToday(): boolean {

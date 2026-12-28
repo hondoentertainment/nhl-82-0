@@ -5,7 +5,7 @@ import { useGame } from '../state/gameStore';
 
 export function SeasonReveal() {
   const { state, finishReveal } = useGame();
-  const preview = simulateSeason(state.roster, { tough: state.mode === 'tough' });
+  const preview = simulateSeason(state.roster, { mode: state.mode });
   const [wins, setWins] = useState(0);
   const finished = useRef(false);
 

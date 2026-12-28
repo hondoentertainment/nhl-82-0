@@ -9,7 +9,7 @@ Fan-made. Not affiliated with the NHL.
 ## Modes
 
 - **Classic** — stats on, team/decade skips, local leaderboard (70+ wins)
-- **Ice IQ** — blind draft
+- **Ice IQ** — blind draft: no stats, tiers, or Hall of Fame badges
 - **Salary Cap** — $88M soft cap; tier + HOF set salaries
 - **One Franchise** — lock a club, spin decades only
 - **Era Lock** — lock a decade, spin franchises only
@@ -23,7 +23,11 @@ Fan-made. Not affiliated with the NHL.
 
 The 82-game sim still scores wins and losses only. Matching sweaters on the first line or D-pair add a small **chemistry** bonus. A short **season tape** lists headline games (shutouts, blowouts, one-goal, overtime) on the result screen and in the Career log. 44+ wins also run a Stanley Cup — Daily and Challenge still post the regular-season record.
 
+Defencemen are rated against defencemen, and Toughest Team and Salary Cap are scored against what a well-drafted roster reaches in that mode. `src/game/balance.test.ts` plays seeded drafts to keep 82-0 rare but reachable. The result screen also shows the best six your spins could have made (not in Challenge or Salary Cap).
+
 ## Career
+
+An unfinished draft is kept on the device and can be resumed from Home; Daily resumes its one attempt.
 
 Local career stats, daily streaks, a season log, unlockable achievements, and an optional board name live on the Career screen (this device only). Search the encyclopedia from Home to practice Ice IQ.
 

@@ -144,7 +144,11 @@ export function loadAchievements(): UnlockedMap {
 }
 
 export function saveAchievements(map: UnlockedMap): void {
-  localStorage.setItem(STORAGE_KEYS.achievements, JSON.stringify(map));
+  try {
+    localStorage.setItem(STORAGE_KEYS.achievements, JSON.stringify(map));
+  } catch {
+    /* storage blocked or full */
+  }
 }
 
 const GRADE_RANK: Record<GradeId, number> = {

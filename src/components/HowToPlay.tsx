@@ -44,11 +44,11 @@ export function HowToPlay() {
           <strong>Classic</strong> — stats visible (G/A/P per 82 or GAA/SV%), tiers, HOF badges.
         </li>
         <li>
-          <strong>Ice IQ</strong> — stats hidden. Draft from memory.
+          <strong>Ice IQ</strong> — stats, tiers, and Hall of Fame badges hidden. Draft from memory.
         </li>
         <li>
           <strong>Salary Cap</strong> — {formatSalary(SALARY_CAP_M)} budget. Tier and HOF drive
-          salary; you cannot draft above the remaining cap.
+          salary, and every pick has to leave enough cap for your open slots.
         </li>
         <li>
           <strong>One Franchise</strong> — lock a club, spin decades only, two decade skips.
@@ -82,7 +82,8 @@ export function HowToPlay() {
       <p>
         Every finished season updates local career stats, a season log, and can unlock badges.
         Set a board name on Home or Career so Daily and Challenge ranks show a handle. Search the
-        encyclopedia to practice Ice IQ. Progress stays on this device.
+        encyclopedia to practice Ice IQ. Progress stays on this
+        device, including an unfinished draft.
       </p>
 
       <h3>Grades</h3>
@@ -93,6 +94,12 @@ export function HowToPlay() {
         <li>PLAYOFF TEAM — 44–57</li>
         <li>REBUILDING — under 44</li>
       </ul>
+      <p>
+        Defencemen are measured against defencemen, so a great blue line counts as much as a great
+        first line. A perfect season is rare: expect a few in a thousand sharp Classic drafts.
+        Afterwards, the result screen shows the best six your spins could have made, except in
+        Challenge and Salary Cap.
+      </p>
       <p>Balance beats one superstar and empty slots. Incomplete rosters are capped hard.</p>
       <p>
         A PLAYOFF TEAM grade (44+ wins) also runs a four-round Stanley Cup. After the 82, a short

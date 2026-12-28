@@ -96,4 +96,5 @@ export const STORAGE_KEYS = {
   rematch: 'nhl820_rematch',
   displayName: 'nhl820_display_name',
   gameLog: 'nhl820_game_log',
+  drafts: 'nhl820_drafts',
 } as const;

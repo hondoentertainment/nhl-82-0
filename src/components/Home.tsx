@@ -6,18 +6,22 @@ import {
 } from '../game/challenge';
 import { isDailyCompletedToday, loadDailyRecord, utcDateKey } from '../game/daily';
 import { formatSalary, SALARY_CAP_M } from '../game/salary';
+import { MODE_LABELS, ROUNDS } from '../config/constants';
+import { clearDraft, loadDraft, loadOpenDrafts } from '../game/draftSave';
 import { useGame } from '../state/gameStore';
 import { DailyHistoryStrip } from './DailyHistory';
 import { DisplayNameField } from './DisplayNameField';
 import { InstallTip } from './InstallTip';
 
 export function Home() {
-  const { startGame, beginFranchiseSelect, beginDecadeSelect, setScreen } = useGame();
+  const { startGame, resumeDraft, beginFranchiseSelect, beginDecadeSelect, setScreen } = useGame();
   const dailyDone = isDailyCompletedToday();
   const daily = loadDailyRecord();
   const today = utcDateKey();
   const career = loadCareer();
   const streak = displayDailyStreak(career);
+  const dailyDraft = loadDraft('daily');
+  const [openDrafts, setOpenDrafts] = useState(loadOpenDrafts);
   const [challengeCode, setChallengeCode] = useState('');
   const [challengeError, setChallengeError] = useState<string | null>(null);
 
@@ -49,6 +53,36 @@ export function Home() {
       <p className="lede">
         Spin a franchise and decade, fill six positions, and see if your roster can go undefeated.
       </p>
+      {openDrafts.map((savedDraft) => (
+        <div key={savedDraft.mode} className="resume-card" data-testid="resume-draft">
+          <p>
+            <strong>{MODE_LABELS[savedDraft.mode]} draft in progress</strong>
+            <br />
+            {savedDraft.picks.length} of {ROUNDS} picks made
+          </p>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-testid="resume-continue"
+              onClick={() => resumeDraft(savedDraft.mode)}
+            >
+              Resume
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              data-testid="resume-discard"
+              onClick={() => {
+                clearDraft(savedDraft.mode);
+                setOpenDrafts(loadOpenDrafts());
+              }}
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      ))}
       <InstallTip />
       <DailyHistoryStrip compact />
       <DisplayNameField compact />
@@ -79,6 +113,22 @@ export function Home() {
         >
           <h3>Classic</h3>
           <p>Full stats visible. One team skip, one decade skip. Chase the all-time board.</p>
+        </button>
+        <button
+          type="button"
+          className="mode-card"
+          data-testid="mode-daily"
+          onClick={() => startGame('daily')}
+          disabled={dailyDone}
+        >
+          <h3>Daily Challenge</h3>
+          <p>
+            {dailyDone && daily?.dateKey === today
+              ? `Done today — ${daily.wins}-${daily.losses} · ${daily.gradeLabel}`
+              : dailyDraft
+                ? `In progress: ${dailyDraft.picks.length} of ${ROUNDS} picks made. Tap to finish.`
+                : 'Same spins worldwide. No skips. Compete on the global board.'}
+          </p>
         </button>
         <button
           type="button"
@@ -145,20 +195,6 @@ export function Home() {
         >
           <h3>Four Nations</h3>
           <p>Canada, USA, Sweden, Finland only. Build a Face-Off six from those four countries.</p>
-        </button>
-        <button
-          type="button"
-          className="mode-card"
-          data-testid="mode-daily"
-          onClick={() => startGame('daily')}
-          disabled={dailyDone}
-        >
-          <h3>Daily Challenge</h3>
-          <p>
-            {dailyDone && daily?.dateKey === today
-              ? `Done today — ${daily.wins}-${daily.losses} · ${daily.gradeLabel}`
-              : 'Same spins worldwide. No skips. Compete on the global board.'}
-          </p>
         </button>
         <div className="mode-card challenge-card" data-testid="mode-challenge">
           <h3>Challenge a friend</h3>

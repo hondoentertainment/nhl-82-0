@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
   useRef,
@@ -10,13 +11,14 @@ import {
 import {
   MODE_LABELS,
   POSITIONS,
+  STORAGE_KEYS,
   spinDurationMs,
   type Decade,
   type GameMode,
   type Position,
 } from '../config/constants';
 import { FRANCHISE_BY_ID } from '../data/franchises';
-import { ensurePool } from '../data/pool';
+import { allPlayers, ensurePool } from '../data/pool';
 import { evaluateAchievements, type AchievementId } from '../game/achievements';
 import { recordCareerResult } from '../game/career';
 import {
@@ -33,11 +35,18 @@ import { loadDisplayName } from '../game/displayName';
 import { spinForRound } from '../game/draftSequence';
 import { playerFilterForMode } from '../data/nations';
 import { allowsRedraw, canUndoLastPick } from '../game/draftRules';
+import {
+  clearDraft,
+  loadDraft,
+  saveDraft,
+  type SavedDraft,
+  type UndoPoint,
+} from '../game/draftSave';
 import { tryAddLeaderboardEntry } from '../game/leaderboard';
 import { simulateCup } from '../game/playoffs';
 import { recordRematch } from '../game/rematch';
 import { hashString, mulberry32 } from '../game/rng';
-import { playerSalary, rosterSpend, SALARY_CAP_M } from '../game/salary';
+import { maxPickSalary, playerSalary, rosterSpend, SALARY_CAP_M } from '../game/salary';
 import { simulateSeason } from '../game/simulate';
 import {
   spinDecadeForFranchise,
@@ -59,6 +68,9 @@ export type Screen =
   | 'career'
   | 'decade-select'
   | 'encyclopedia';
+
+/** Where a Daily or Challenge result is on its way to the shared board. */
+export type BoardStatus = 'none' | 'sending' | 'posted' | 'failed';
 
 interface GameState {
   screen: Screen;
@@ -82,16 +94,15 @@ interface GameState {
   newAchievements: AchievementId[];
   lastPick: LastPickSnapshot | null;
   picks: SubmittedPick[];
+  /** The spin each pick was made from. */
+  spins: SpinResult[];
+  boardStatus: BoardStatus;
 }
 
-interface LastPickSnapshot {
+interface LastPickSnapshot extends UndoPoint {
   roster: RosterSlot[];
-  spin: SpinResult;
-  round: number;
-  teamSkips: number;
-  decadeSkips: number;
-  randSeed: number;
   picks: SubmittedPick[];
+  spins: SpinResult[];
 }
 
 type Action =
@@ -103,6 +114,7 @@ type Action =
       challengeCode?: string;
       decade?: Decade;
     }
+  | { type: 'RESUME'; draft: SavedDraft; roster: RosterSlot[] }
   | { type: 'SPIN_START' }
   | { type: 'SPIN_DONE'; spin: SpinResult }
   | { type: 'SKIP_TEAM' }
@@ -114,9 +126,9 @@ type Action =
       type: 'SET_RESULT';
       result: SeasonResult;
       madeLeaderboard: boolean;
-      dailyRank: number | null;
       newAchievements: AchievementId[];
     }
+  | { type: 'SET_BOARD'; status: BoardStatus; dailyRank?: number | null }
   | { type: 'RESET' };
 
 function emptyRoster(): RosterSlot[] {
@@ -149,6 +161,8 @@ const initialState: GameState = {
   newAchievements: [],
   lastPick: null,
   picks: [],
+  spins: [],
+  boardStatus: 'none',
 };
 
 function snapshotLastPick(state: GameState): LastPickSnapshot | null {
@@ -161,7 +175,22 @@ function snapshotLastPick(state: GameState): LastPickSnapshot | null {
     decadeSkips: state.decadeSkips,
     randSeed: state.randSeed,
     picks: state.picks,
+    spins: state.spins,
   };
+}
+
+function showsStats(mode: GameMode): boolean {
+  return mode !== 'iceiq' && mode !== 'daily';
+}
+
+/** Null when this build no longer knows one of the drafted players. */
+function rosterFromPicks(picks: SubmittedPick[]): RosterSlot[] | null {
+  const byId = new Map(allPlayers().map((p) => [p.id, p]));
+  const roster = emptyRoster().map((slot) => {
+    const pick = picks.find((p) => p.position === slot.position);
+    return { ...slot, player: pick ? (byId.get(pick.playerId) ?? null) : null };
+  });
+  return roster.filter((s) => s.player).length === picks.length ? roster : null;
 }
 
 function openPositions(roster: RosterSlot[]): Position[] {
@@ -201,15 +230,7 @@ function reducer(state: GameState, action: Action): GameState {
         ...initialState,
         screen: 'draft',
         mode: action.mode,
-        showStats:
-          action.mode === 'classic' ||
-          isSalary ||
-          isFranchise ||
-          isChallenge ||
-          isEraLock ||
-          isIronman ||
-          action.mode === 'tough' ||
-          action.mode === 'fournations',
+        showStats: showsStats(action.mode),
         teamSkips: isIronman || isDaily || isFranchise || isChallenge ? 0 : isEraLock ? 2 : 1,
         decadeSkips:
           isIronman || isDaily || isChallenge || isEraLock ? 0 : isFranchise ? 2 : 1,
@@ -222,6 +243,27 @@ function reducer(state: GameState, action: Action): GameState {
         challengeCode,
         lastPick: null,
         picks: [],
+      };
+    }
+    case 'RESUME': {
+      const { undo, ...draft } = action.draft;
+      const picks = draft.picks.slice(0, -1);
+      const lastPosition = draft.picks.at(-1)?.position;
+      return {
+        ...initialState,
+        ...draft,
+        lastPick: undo && {
+          ...undo,
+          picks,
+          spins: draft.spins.slice(0, -1),
+          roster: action.roster.map((slot) =>
+            slot.position === lastPosition ? { ...slot, player: null } : slot,
+          ),
+        },
+        screen: draft.picks.length === POSITIONS.length ? 'reveal' : 'draft',
+        roster: action.roster,
+        showStats: showsStats(draft.mode),
+        salaryCap: draft.mode === 'salary' ? SALARY_CAP_M : null,
       };
     }
     case 'SPIN_START':
@@ -290,17 +332,16 @@ function reducer(state: GameState, action: Action): GameState {
           continue;
         }
         if (state.salaryCap == null) break;
-        const spent = rosterSpend(state.roster.map((s) => s.player));
-        const remaining = state.salaryCap - spent;
-        if (pool.some((p) => playerSalary(p) <= remaining)) break;
+        const limit = maxPickSalary(state.roster, state.salaryCap);
+        if (pool.some((p) => playerSalary(p) <= limit)) break;
         nextSeed += 3;
       }
       return { ...state, spin, randSeed: nextSeed };
     }
     case 'PICK': {
       if (state.salaryCap != null) {
-        const spent = rosterSpend(state.roster.map((s) => s.player));
-        if (spent + playerSalary(action.player) > state.salaryCap) return state;
+        const limit = maxPickSalary(state.roster, state.salaryCap);
+        if (playerSalary(action.player) > limit) return state;
       }
       const lastPick = snapshotLastPick(state);
       const roster = state.roster.map((slot) =>
@@ -317,6 +358,7 @@ function reducer(state: GameState, action: Action): GameState {
         screen: filled ? 'reveal' : 'draft',
         lastPick,
         picks: [...state.picks, { position: action.position, playerId: action.player.id }],
+        spins: state.spin ? [...state.spins, state.spin] : state.spins,
       };
     }
     case 'UNDO_LAST_PICK': {
@@ -331,6 +373,7 @@ function reducer(state: GameState, action: Action): GameState {
         randSeed: state.lastPick.randSeed,
         lastPick: null,
         picks: state.lastPick.picks,
+        spins: state.lastPick.spins,
         screen: 'draft',
         spinning: false,
       };
@@ -341,9 +384,14 @@ function reducer(state: GameState, action: Action): GameState {
         ...state,
         result: action.result,
         madeLeaderboard: action.madeLeaderboard,
-        dailyRank: action.dailyRank,
         newAchievements: action.newAchievements,
         screen: 'result',
+      };
+    case 'SET_BOARD':
+      return {
+        ...state,
+        boardStatus: action.status,
+        dailyRank: action.dailyRank ?? state.dailyRank,
       };
     case 'RESET':
       return { ...initialState, screen: 'home' };
@@ -356,6 +404,7 @@ interface GameContextValue {
   state: GameState;
   startGame: (mode: GameMode, franchiseId?: string, challengeCode?: string) => void;
   startEraLock: (decade: Decade) => void;
+  resumeDraft: (mode: GameMode) => void;
   beginFranchiseSelect: () => void;
   beginDecadeSelect: () => void;
   spin: () => void;
@@ -365,12 +414,15 @@ interface GameContextValue {
   pickPlayer: (player: Player, position: Position) => void;
   undoLastPick: () => void;
   finishReveal: () => void;
+  submitToBoard: () => Promise<void>;
   goHome: () => void;
   setScreen: (screen: Screen) => void;
   availablePlayers: Player[];
   franchiseName: string;
   salarySpent: number;
   salaryRemaining: number | null;
+  /** Most the next pick may cost and still leave enough for the open slots. */
+  salaryLimit: number | null;
   modeLabel: string;
   canUndo: boolean;
 }
@@ -381,15 +433,62 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const startGeneration = useRef(0);
 
+  // Keep the draft on this device until its result is recorded. That includes the
+  // reveal, or a refresh there would let the last pick be made again.
+  useEffect(() => {
+    if ((state.screen !== 'draft' && state.screen !== 'reveal') || !state.mode || state.spinning) return;
+    if (!state.spin && !state.picks.length) return;
+    saveDraft({
+      mode: state.mode,
+      picks: state.picks,
+      spins: state.spins,
+      spin: state.spin,
+      round: state.round,
+      teamSkips: state.teamSkips,
+      decadeSkips: state.decadeSkips,
+      randSeed: state.randSeed,
+      dateKey: state.dateKey,
+      lockedFranchiseId: state.lockedFranchiseId,
+      lockedDecade: state.lockedDecade,
+      challengeCode: state.challengeCode,
+      undo: state.lastPick && {
+        spin: state.lastPick.spin,
+        round: state.lastPick.round,
+        teamSkips: state.lastPick.teamSkips,
+        decadeSkips: state.lastPick.decadeSkips,
+        randSeed: state.lastPick.randSeed,
+      },
+    });
+  }, [state]);
+
+  const resumeDraft = useCallback((mode: GameMode) => {
+    const generation = ++startGeneration.current;
+    void ensurePool().then(() => {
+      if (generation !== startGeneration.current) return;
+      const draft = loadDraft(mode);
+      const roster = draft && rosterFromPicks(draft.picks);
+      if (draft && roster) dispatch({ type: 'RESUME', draft, roster });
+      else {
+        clearDraft(mode);
+        dispatch(mode === 'daily' ? { type: 'START', mode: 'daily' } : { type: 'RESET' });
+      }
+    });
+  }, []);
+
   const startGame = useCallback(
     (mode: GameMode, franchiseId?: string, challengeCode?: string) => {
+      // Daily is one attempt, so starting it again picks up where it stopped.
+      if (mode === 'daily' && loadDraft('daily')) {
+        resumeDraft('daily');
+        return;
+      }
       const generation = ++startGeneration.current;
       void ensurePool().then(() => {
         if (generation !== startGeneration.current) return;
         dispatch({ type: 'START', mode, franchiseId, challengeCode });
       });
     },
-    [],
+    [resumeDraft],
   );
 
   const startEraLock = useCallback((decade: Decade) => {
@@ -428,10 +527,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       lockedFranchiseId: state.lockedFranchiseId,
       lockedDecade: state.lockedDecade,
     });
-    window.setTimeout(
-      () => dispatch({ type: 'SPIN_DONE', spin: result }),
-      spinDurationMs(),
-    );
+    const generation = startGeneration.current;
+    window.setTimeout(() => {
+      // Quit mid-spin: the reels must not land in whatever is played next.
+      if (generation !== startGeneration.current) return;
+      dispatch({ type: 'SPIN_DONE', spin: result });
+    }, spinDurationMs());
   }, [
     state.dateKey,
     state.lockedDecade,
@@ -452,122 +553,105 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const undoLastPick = useCallback(() => dispatch({ type: 'UNDO_LAST_PICK' }), []);
 
+  const postResult = useCallback(async (): Promise<number | null> => {
+    const { mode, dateKey, challengeCode, picks } = state;
+    const displayName = loadDisplayName() || undefined;
+    const send =
+      mode === 'daily' && dateKey
+        ? () => submitDailyBoard({ dateKey, picks, displayName })
+        : mode === 'challenge' && challengeCode
+          ? () => submitChallengeBoard({ code: challengeCode, picks, displayName })
+          : null;
+    if (!send) return null;
+
+    const generation = startGeneration.current;
+    dispatch({ type: 'SET_BOARD', status: 'sending' });
+    const { rank, error } = await send();
+    const dailyRank = mode === 'daily' ? (rank ?? null) : null;
+    if (generation === startGeneration.current) {
+      dispatch({ type: 'SET_BOARD', status: error ? 'failed' : 'posted', dailyRank });
+    }
+    return dailyRank;
+  }, [state]);
+
+  const submitToBoard = useCallback(async () => {
+    await postResult();
+  }, [postResult]);
+
   const finishReveal = useCallback(() => {
-    void (async () => {
-      const result = simulateSeason(state.roster, { tough: state.mode === 'tough' });
-      result.cup = simulateCup(state.roster, {
-        regularWins: result.wins,
-        seed: state.randSeed,
-        tough: state.mode === 'tough',
+    const { mode, roster, dateKey, challengeCode } = state;
+    if (!mode) return;
+
+    const result = simulateSeason(roster, { mode });
+    result.cup = simulateCup(roster, {
+      regularWins: result.wins,
+      seed: state.randSeed,
+      mode,
+    });
+    const rosterNames = roster.map((s) => s.player?.name ?? '—');
+    const summary = {
+      wins: result.wins,
+      losses: result.losses,
+      gradeLabel: result.gradeLabel,
+      rosterNames,
+    };
+
+    const madeLeaderboard =
+      mode === 'classic' &&
+      tryAddLeaderboardEntry({
+        ...summary,
+        id: `${Date.now()}-${result.wins}`,
+        mode,
+        createdAt: new Date().toISOString(),
       });
-      const rosterNames = state.roster.map((s) => s.player?.name ?? '—');
-      let madeLeaderboard = false;
-      let dailyRank: number | null = null;
 
-      if (state.mode === 'classic') {
-        madeLeaderboard = tryAddLeaderboardEntry({
-          id: `${Date.now()}-${result.wins}`,
-          wins: result.wins,
-          losses: result.losses,
-          gradeLabel: result.gradeLabel,
-          mode: 'classic',
-          rosterNames,
-          createdAt: new Date().toISOString(),
-        });
-      }
+    if (mode === 'daily' && dateKey) {
+      saveDailyRecord({ ...summary, dateKey, completed: true });
+      recordDailyHistory({ ...summary, dateKey });
+    }
 
-      if (state.mode === 'daily' && state.dateKey) {
-        saveDailyRecord({
-          dateKey: state.dateKey,
-          completed: true,
-          wins: result.wins,
-          losses: result.losses,
-          gradeLabel: result.gradeLabel,
-          rosterNames,
-        });
-        const submitted = await submitDailyBoard({
-          dateKey: state.dateKey,
-          picks: state.picks,
-          displayName: loadDisplayName() || undefined,
-        });
-        dailyRank = submitted.rank ?? null;
-        recordDailyHistory({
-          dateKey: state.dateKey,
-          wins: result.wins,
-          losses: result.losses,
-          gradeLabel: result.gradeLabel,
-          rosterNames,
-        });
-        trackEvent('daily_finish', { wins: result.wins, rank: dailyRank ?? 0 });
-      }
+    if (mode === 'challenge' && challengeCode) {
+      recordRematch(challengeCode, { ...summary, label: loadDisplayName() || 'You' });
+      trackEvent('challenge_finish', { wins: result.wins });
+    }
 
-      if (state.mode === 'challenge' && state.challengeCode) {
-        recordRematch(state.challengeCode, {
-          wins: result.wins,
-          losses: result.losses,
-          gradeLabel: result.gradeLabel,
-          rosterNames,
-          label: loadDisplayName() || 'You',
-        });
-        await submitChallengeBoard({
-          code: state.challengeCode,
-          picks: state.picks,
-          displayName: loadDisplayName() || undefined,
-        });
-        trackEvent('challenge_finish', { wins: result.wins });
-      }
+    const career = recordCareerResult({
+      mode,
+      result,
+      dateKey,
+      rosterNames,
+      challengeCode,
+      lockedFranchiseId: state.lockedFranchiseId,
+      lockedDecade: state.lockedDecade,
+    });
+    const newAchievements = evaluateAchievements({
+      mode,
+      result,
+      rosterPlayers: roster.map((s) => s.player),
+      career,
+    });
 
-      const career = state.mode
-        ? recordCareerResult({
-            mode: state.mode,
-            result,
-            dateKey: state.dateKey,
-            rosterNames,
-            challengeCode: state.challengeCode,
-            lockedFranchiseId: state.lockedFranchiseId,
-            lockedDecade: state.lockedDecade,
-          })
-        : null;
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.lastResult,
+        JSON.stringify({ result, rosterNames, mode }),
+      );
+    } catch {
+      /* ignore */
+    }
 
-      const newAchievements =
-        state.mode && career
-          ? evaluateAchievements({
-              mode: state.mode,
-              result,
-              rosterPlayers: state.roster.map((s) => s.player),
-              career,
-            })
-          : [];
+    clearDraft(mode);
+    dispatch({ type: 'SET_RESULT', result, madeLeaderboard, newAchievements });
+    // The season is already decided, so a slow network must not hold it back.
+    void postResult().then((rank) => {
+      if (mode === 'daily') trackEvent('daily_finish', { wins: result.wins, rank: rank ?? 0 });
+    });
+  }, [postResult, state]);
 
-      try {
-        localStorage.setItem(
-          'nhl820_last_result',
-          JSON.stringify({ result, rosterNames, mode: state.mode }),
-        );
-      } catch {
-        /* ignore */
-      }
-
-      dispatch({
-        type: 'SET_RESULT',
-        result,
-        madeLeaderboard,
-        dailyRank,
-        newAchievements,
-      });
-    })();
-  }, [
-    state.challengeCode,
-    state.dateKey,
-    state.lockedDecade,
-    state.lockedFranchiseId,
-    state.mode,
-    state.picks,
-    state.randSeed,
-    state.roster,
-  ]);
-
-  const goHome = useCallback(() => dispatch({ type: 'RESET' }), []);
+  const goHome = useCallback(() => {
+    startGeneration.current += 1;
+    dispatch({ type: 'RESET' });
+  }, []);
   const setScreen = useCallback(
     (screen: Screen) => dispatch({ type: 'SET_SCREEN', screen }),
     [],
@@ -579,6 +663,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   );
   const salaryRemaining =
     state.salaryCap != null ? state.salaryCap - salarySpent : null;
+  const salaryLimit =
+    state.salaryCap != null ? maxPickSalary(state.roster, state.salaryCap) : null;
 
   const availablePlayers = useMemo(() => {
     if (!state.spin) return [];
@@ -604,6 +690,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       state,
       startGame,
       startEraLock,
+      resumeDraft,
       beginFranchiseSelect,
       beginDecadeSelect,
       spin,
@@ -613,12 +700,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       pickPlayer,
       undoLastPick,
       finishReveal,
+      submitToBoard,
       goHome,
       setScreen,
       availablePlayers,
       franchiseName,
       salarySpent,
       salaryRemaining,
+      salaryLimit,
       modeLabel,
       canUndo,
     }),
@@ -626,6 +715,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       state,
       startGame,
       startEraLock,
+      resumeDraft,
       beginFranchiseSelect,
       beginDecadeSelect,
       spin,
@@ -635,12 +725,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       pickPlayer,
       undoLastPick,
       finishReveal,
+      submitToBoard,
       goHome,
       setScreen,
       availablePlayers,
       franchiseName,
       salarySpent,
       salaryRemaining,
+      salaryLimit,
       modeLabel,
       canUndo,
     ],

@@ -4,9 +4,12 @@ import { loadRematch, recordRematch } from '../game/rematch';
 
 export function RematchBoard({
   code,
+  refreshKey,
   emptyHint = 'No finishes for this code yet. Be the first, or add a friend’s score.',
 }: {
   code: string;
+  /** Reloads the scores when it changes, without touching the form. */
+  refreshKey?: string;
   emptyHint?: string;
 }) {
   const [remote, setRemote] = useState<ChallengeBoardEntry[]>([]);
@@ -30,7 +33,7 @@ export function RematchBoard({
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, refreshKey]);
 
   const entries = remote.length
     ? remote.map((e) => ({

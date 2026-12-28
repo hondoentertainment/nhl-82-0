@@ -28,6 +28,7 @@ export function Draft() {
     modeLabel,
     salarySpent,
     salaryRemaining,
+    salaryLimit,
     canUndo,
   } = useGame();
 
@@ -38,9 +39,9 @@ export function Draft() {
       : 'Spin franchise + decade';
 
   const affordableCount = useMemo(() => {
-    if (state.mode !== 'salary' || salaryRemaining == null) return availablePlayers.length;
-    return availablePlayers.filter((p) => playerSalary(p) <= salaryRemaining).length;
-  }, [availablePlayers, salaryRemaining, state.mode]);
+    if (state.mode !== 'salary' || salaryLimit == null) return availablePlayers.length;
+    return availablePlayers.filter((p) => playerSalary(p) <= salaryLimit).length;
+  }, [availablePlayers, salaryLimit, state.mode]);
 
   const poolKind = emptyPoolKind({
     mode: state.mode,
@@ -189,7 +190,8 @@ export function Draft() {
               showStats={state.showStats}
               salaryMode={state.mode === 'salary'}
               toughMode={state.mode === 'tough'}
-              salaryRemaining={salaryRemaining}
+              salaryLimit={salaryLimit}
+              blind={state.mode === 'iceiq'}
               onPick={pickPlayer}
             />
           </>
