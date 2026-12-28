@@ -256,7 +256,7 @@ function reducer(state: GameState, action: Action): GameState {
       return {
         ...initialState,
         ...draft,
-        screen: 'draft',
+        screen: draft.picks.length === POSITIONS.length ? 'reveal' : 'draft',
         roster: action.roster,
         showStats: showsStats(draft.mode),
         salaryCap: draft.mode === 'salary' ? SALARY_CAP_M : null,
@@ -429,9 +429,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const startGeneration = useRef(0);
 
-  // Keep the draft on this device until it is finished.
+  // Keep the draft on this device until its result is recorded. That includes the
+  // reveal, or a refresh there would let the last pick be made again.
   useEffect(() => {
-    if (state.screen !== 'draft' || !state.mode || state.spinning) return;
+    if ((state.screen !== 'draft' && state.screen !== 'reveal') || !state.mode || state.spinning) return;
     if (!state.spin && !state.picks.length) return;
     saveDraft({
       mode: state.mode,

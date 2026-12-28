@@ -55,7 +55,7 @@ function writeAll(drafts: Partial<Record<DraftSlot, SavedDraft>>): void {
 export function loadDraft(slot: DraftSlot, today = utcDateKey()): SavedDraft | null {
   const draft = readAll()[slot];
   if (!draft || !Array.isArray(draft.picks) || !Array.isArray(draft.spins)) return null;
-  if (draft.picks.length >= POSITIONS.length) return null;
+  if (draft.picks.length > POSITIONS.length) return null;
   if (slot === 'daily' && draft.dateKey !== today) return null;
   return draft;
 }

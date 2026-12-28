@@ -29,6 +29,26 @@ test.describe('draft safety and feedback', () => {
     await expect(page.getByTestId('round-meta')).toContainText('Round 2');
   });
 
+  test('a refresh during the reveal keeps the last Daily pick', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('mode-daily').click();
+    // Hold the reveal: its counter is driven by animation frames.
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0;
+    });
+    for (let round = 1; round <= 6; round++) {
+      await page.getByTestId('spin-button').click();
+      await page.locator('[data-testid^="draft-"]').first().click();
+    }
+    await expect(page.getByTestId('reveal')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('mode-daily')).toContainText('6 of 6 picks made');
+    await page.getByTestId('mode-daily').click();
+    await expect(page.getByTestId('result')).toBeVisible();
+    await expect(page.locator('.slot[data-filled="true"]')).toHaveCount(6);
+  });
+
   test('Ice IQ hides tiers and Hall of Fame badges and lists by name', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('mode-iceiq').click();
