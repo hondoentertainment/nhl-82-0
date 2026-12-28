@@ -13,10 +13,14 @@ export function loadLeaderboard(): LeaderboardEntry[] {
 }
 
 export function saveLeaderboard(entries: LeaderboardEntry[]): void {
-  localStorage.setItem(
-    STORAGE_KEYS.leaderboard,
-    JSON.stringify(entries.slice(0, LEADERBOARD_MAX)),
-  );
+  try {
+    localStorage.setItem(
+      STORAGE_KEYS.leaderboard,
+      JSON.stringify(entries.slice(0, LEADERBOARD_MAX)),
+    );
+  } catch {
+    /* storage blocked or full */
+  }
 }
 
 export function tryAddLeaderboardEntry(entry: LeaderboardEntry): boolean {

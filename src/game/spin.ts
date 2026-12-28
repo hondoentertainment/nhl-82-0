@@ -4,6 +4,14 @@ import { playersForSpin, populatedKeys } from '../data/pool';
 import type { Player, SpinResult } from '../types/game';
 import { pickRandom } from './rng';
 
+/**
+ * Player ids end in `-<franchise>-<decade>`, so one person can appear on several
+ * spins. This is the part that identifies the person.
+ */
+export function personKey(playerId: string): string {
+  return playerId.replace(/-[a-z]+-\d{4}s$/, '');
+}
+
 export type PlayerFilter = (player: Player) => boolean;
 
 function populatedFranchises(decade: Decade, filter?: PlayerFilter) {
@@ -49,8 +57,9 @@ export function getAvailablePlayers(
   takenIds: Set<string>,
   filter?: PlayerFilter,
 ): Player[] {
+  const taken = new Set([...takenIds].map(personKey));
   return playersForSpin(spin.franchiseId, spin.decade)
-    .filter((p) => !takenIds.has(p.id))
+    .filter((p) => !taken.has(personKey(p.id)))
     .filter((p) => p.positions.some((pos) => openPositions.includes(pos)))
     .filter((p) => (filter ? filter(p) : true))
     .sort((a, b) => b.tier - a.tier || a.name.localeCompare(b.name));

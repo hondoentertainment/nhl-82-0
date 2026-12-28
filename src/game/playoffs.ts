@@ -1,4 +1,4 @@
-import { DECADES, GRADE_BANDS } from '../config/constants';
+import { GRADE_BANDS, type GameMode } from '../config/constants';
 import { FRANCHISES } from '../data/franchises';
 import type { CupResult, CupSeries, RosterSlot } from '../types/game';
 import { mulberry32 } from './rng';
@@ -19,7 +19,8 @@ function clamp(n: number, min: number, max: number): number {
 
 function opponentName(rand: () => number): string {
   const franchise = FRANCHISES[Math.floor(rand() * FRANCHISES.length)]!;
-  const decade = DECADES[Math.floor(rand() * DECADES.length)]!;
+  // Only eras the club actually played in: no 1950s Calgary Flames.
+  const decade = franchise.decades[Math.floor(rand() * franchise.decades.length)]!;
   return `${franchise.name} (${decade})`;
 }
 
@@ -30,7 +31,7 @@ function playSeries(
 ): { wins: number; losses: number } {
   let wins = 0;
   let losses = 0;
-  const pWin = clamp(0.22 + 0.56 * (myStr / (myStr + oppStr)), 0.18, 0.84);
+  const pWin = clamp(0.5 + (myStr - oppStr) * 1.1, 0.18, 0.85);
   while (wins < 4 && losses < 4) {
     if (rand() < pWin) wins += 1;
     else losses += 1;
@@ -40,13 +41,13 @@ function playSeries(
 
 export function simulateCup(
   roster: RosterSlot[],
-  input: { regularWins: number; seed: number; tough?: boolean },
+  input: { regularWins: number; seed: number; mode?: GameMode | null },
 ): CupResult {
   if (input.regularWins < CUP_QUALIFY_WINS) {
     return { qualified: false, champion: false, roundsWon: 0, series: [] };
   }
 
-  const myStr = rosterStrength(roster, { tough: input.tough });
+  const myStr = rosterStrength(roster, { mode: input.mode });
   const rand = mulberry32((input.seed ^ 0x82c0) >>> 0);
   const series: CupSeries[] = [];
   let roundsWon = 0;

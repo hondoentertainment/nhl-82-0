@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { openApp, playFullDraft } from './helpers';
+
+test.describe('draft safety and feedback', () => {
+  test('resumes an unfinished draft after a refresh', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('mode-classic').click();
+    await page.getByTestId('spin-button').click();
+    await page.locator('[data-testid^="draft-"]').first().click();
+    await expect(page.getByTestId('round-meta')).toContainText('Round 2');
+    const drafted = await page.locator('.slot-name').first().textContent();
+
+    await page.reload();
+    await expect(page.getByTestId('resume-draft')).toContainText('Classic draft in progress');
+    await page.getByTestId('resume-continue').click();
+    await expect(page.getByTestId('round-meta')).toContainText('Round 2');
+    await expect(page.locator('.slot-name').first()).toHaveText(drafted!);
+  });
+
+  test('Daily resumes its one attempt instead of restarting', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('mode-daily').click();
+    await page.getByTestId('spin-button').click();
+    await page.locator('[data-testid^="draft-"]').first().click();
+    await expect(page.getByTestId('round-meta')).toContainText('Round 2');
+    await page.getByTestId('quit').click();
+    await expect(page.getByTestId('mode-daily')).toContainText('1 of 6 picks made');
+    await page.getByTestId('mode-daily').click();
+    await expect(page.getByTestId('round-meta')).toContainText('Round 2');
+  });
+
+  test('Ice IQ hides tiers and Hall of Fame badges and lists by name', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('mode-iceiq').click();
+    await page.getByTestId('spin-button').click();
+    await expect(page.getByTestId('player-list')).toBeVisible();
+    await expect(page.locator('.tier-dots, .badge.hof')).toHaveCount(0);
+    const names = await page.locator('.player-name').allTextContents();
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+
+  test('One Franchise keeps the club on Play again', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('mode-franchise').click();
+    await page.getByTestId('franchise-edm').click();
+    await playFullDraft(page);
+    await expect(page.getByTestId('hindsight')).toBeVisible();
+    await page.getByRole('button', { name: 'Play again' }).click();
+    await expect(page.getByTestId('round-meta')).toContainText('Edmonton Oilers');
+  });
+
+  test('shows the result at once and can retry a failed board post', async ({ page }) => {
+    let online = false;
+    await page.route('**/api/daily', async (route) => {
+      if (online) await route.fulfill({ json: { ok: true, rank: 3 } });
+      else await route.fulfill({ status: 503, json: { error: 'down' } });
+    });
+    await openApp(page);
+    await page.getByTestId('mode-daily').click();
+    await playFullDraft(page);
+    await expect(page.getByTestId('board-failed')).toBeVisible();
+    online = true;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByTestId('daily-rank')).toContainText('#3');
+  });
+});

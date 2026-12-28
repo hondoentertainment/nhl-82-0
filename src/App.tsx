@@ -1,5 +1,6 @@
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { useEffect, useRef } from 'react';
 import { Career } from './components/Career';
 import { DecadeSelect } from './components/DecadeSelect';
 import { Draft } from './components/Draft';
@@ -14,6 +15,17 @@ import { GameProvider, useGame } from './state/gameStore';
 
 function ScreenRouter() {
   const { state } = useGame();
+  const firstRender = useRef(true);
+
+  // Screens swap in place, so start each one, and each round, from the top.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }, [state.screen, state.round]);
 
   switch (state.screen) {
     case 'franchise-select':
@@ -47,7 +59,7 @@ export default function App() {
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <main className="app-content" id="main">
+        <main className="app-content" id="main" tabIndex={-1}>
           <ScreenRouter />
         </main>
         <Analytics />

@@ -32,7 +32,8 @@ export function PlayerPicker({
   showStats,
   salaryMode,
   toughMode,
-  salaryRemaining,
+  salaryLimit,
+  blind,
   onPick,
 }: {
   players: Player[];
@@ -40,12 +41,19 @@ export function PlayerPicker({
   showStats: boolean;
   salaryMode: boolean;
   toughMode: boolean;
-  salaryRemaining: number | null;
+  salaryLimit: number | null;
+  /** Ice IQ: hide every hint of how good a player is, the list order included. */
+  blind: boolean;
   onPick: (player: Player, position: Position) => void;
 }) {
   const open = useMemo(
     () => new Set(roster.filter((s) => !s.player).map((s) => s.position)),
     [roster],
+  );
+
+  const listed = useMemo(
+    () => (blind ? [...players].sort((a, b) => a.name.localeCompare(b.name)) : players),
+    [blind, players],
   );
 
   if (!players.length) {
@@ -59,11 +67,11 @@ export function PlayerPicker({
 
   return (
     <div className="player-list" data-testid="player-list">
-      {players.map((player) => {
+      {listed.map((player) => {
         const eligible = player.positions.filter((p) => open.has(p));
         const salary = playerSalary(player);
         const unaffordable =
-          salaryMode && salaryRemaining != null && salary > salaryRemaining;
+          salaryMode && salaryLimit != null && salary > salaryLimit;
         return (
           <div
             key={player.id}
@@ -74,10 +82,12 @@ export function PlayerPicker({
               <div>
                 <div className="player-name">{player.name}</div>
                 <div className="badges">
-                  <span className="tier-dots" aria-label={`Tier ${player.tier}`}>
-                    {tierDots(player.tier)}
-                  </span>
-                  {player.hof && <span className="badge hof">HOF</span>}
+                  {!blind && (
+                    <span className="tier-dots" role="img" aria-label={`Tier ${player.tier} of 5`}>
+                      {tierDots(player.tier)}
+                    </span>
+                  )}
+                  {!blind && player.hof && <span className="badge hof">HOF</span>}
                   {salaryMode && (
                     <span className="badge salary">{formatSalary(salary)}</span>
                   )}
@@ -103,9 +113,7 @@ export function PlayerPicker({
             )}
 
             {unaffordable ? (
-              <div className="stats" style={{ opacity: 0.7 }}>
-                Over remaining cap
-              </div>
+              <div className="stats">Leaves too little cap for your open slots</div>
             ) : (
               <div className="pos-picks">
                 {eligible.map((pos) => (
@@ -113,6 +121,7 @@ export function PlayerPicker({
                     key={pos}
                     type="button"
                     data-testid={`draft-${player.id}-${pos}`}
+                    aria-label={`Draft to ${pos}: ${player.name}`}
                     onClick={() => onPick(player, pos)}
                   >
                     Draft to {pos}

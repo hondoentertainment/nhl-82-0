@@ -50,7 +50,11 @@ export function loadCareer(): CareerStats {
 }
 
 export function saveCareer(career: CareerStats): void {
-  localStorage.setItem(STORAGE_KEYS.career, JSON.stringify(career));
+  try {
+    localStorage.setItem(STORAGE_KEYS.career, JSON.stringify(career));
+  } catch {
+    /* storage blocked or full */
+  }
 }
 
 export function previousUtcDateKey(dateKey: string): string {

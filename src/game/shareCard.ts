@@ -1,3 +1,5 @@
+import { POSITIONS } from '../config/constants';
+
 export interface ShareCardInput {
   wins: number;
   losses: number;
@@ -13,8 +15,10 @@ function roundRect(
   y: number,
   w: number,
   h: number,
-  r: number,
+  radius: number,
 ) {
+  // arcTo draws far outside the box when the radius is larger than half a side.
+  const r = Math.min(radius, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -41,23 +45,21 @@ export function drawShareCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.strokeStyle = 'rgba(200, 16, 46, 0.45)';
   ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.moveTo(80, 315);
-  ctx.lineTo(1120, 315);
+  ctx.moveTo(400, 285);
+  ctx.lineTo(1120, 285);
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(47, 111, 237, 0.4)';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(80, 180);
+  ctx.moveTo(400, 180);
   ctx.lineTo(1120, 180);
-  ctx.moveTo(80, 450);
-  ctx.lineTo(1120, 450);
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(232, 244, 255, 0.22)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(980, 315, 88, 0, Math.PI * 2);
+  ctx.arc(980, 285, 88, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.fillStyle = '#d4a84b';
@@ -74,15 +76,15 @@ export function drawShareCard(input: ShareCardInput): HTMLCanvasElement {
 
   ctx.fillStyle = '#f4fbff';
   ctx.font = '700 96px Oswald, Impact, sans-serif';
-  ctx.fillText(`${input.wins}-${input.losses}`, 72, 360);
+  ctx.fillText(`${input.wins}-${input.losses}`, 72, 345);
 
   ctx.fillStyle = '#d4a84b';
-  roundRect(ctx, 72, 390, 300, 52, 999);
+  roundRect(ctx, 72, 368, 300, 52, 999);
   ctx.fill();
   ctx.fillStyle = '#06141f';
   ctx.font = '700 24px Oswald, Impact, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(input.gradeLabel, 222, 425);
+  ctx.fillText(input.gradeLabel, 222, 403);
   ctx.textAlign = 'left';
 
   if (input.challengeCode) {
@@ -102,21 +104,24 @@ export function drawShareCard(input: ShareCardInput): HTMLCanvasElement {
     ctx.textAlign = 'left';
   }
 
-  const line = input.rosterNames.join('  ·  ');
-  ctx.fillStyle = 'rgba(232, 244, 255, 0.88)';
-  ctx.font = '500 22px Barlow, sans-serif';
-  const maxWidth = 1050;
-  if (ctx.measureText(line).width <= maxWidth) {
-    ctx.fillText(line, 72, 520);
-  } else {
-    const mid = Math.ceil(input.rosterNames.length / 2);
-    ctx.fillText(input.rosterNames.slice(0, mid).join('  ·  '), 72, 500);
-    ctx.fillText(input.rosterNames.slice(mid).join('  ·  '), 72, 534);
-  }
+  const tileWidth = 340;
+  input.rosterNames.forEach((name, i) => {
+    const x = 72 + (i % 3) * (tileWidth + 18);
+    const y = 446 + Math.floor(i / 3) * 66;
+    ctx.fillStyle = 'rgba(4, 16, 24, 0.6)';
+    roundRect(ctx, x, y, tileWidth, 54, 10);
+    ctx.fill();
+    ctx.fillStyle = '#e8c97a';
+    ctx.font = '700 20px Barlow, sans-serif';
+    ctx.fillText(POSITIONS[i] ?? '', x + 16, y + 34);
+    ctx.fillStyle = '#f4fbff';
+    ctx.font = '600 23px Barlow, sans-serif';
+    ctx.fillText(name, x + 62, y + 35, tileWidth - 76);
+  });
 
   ctx.fillStyle = 'rgba(201, 220, 234, 0.65)';
   ctx.font = '500 20px Barlow, sans-serif';
-  ctx.fillText('Can you go 82-0?', 72, 590);
+  ctx.fillText('Can you go 82-0?  nhl82.vercel.app', 72, 606);
 
   return canvas;
 }

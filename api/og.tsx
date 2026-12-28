@@ -112,7 +112,7 @@ export function OgCard({ code }: { code?: string | null }) {
           LW · C · RW · LD · RD · G
         </div>
         <div style={{ display: 'flex', fontSize: 22, color: 'rgba(201, 220, 234, 0.5)' }}>
-          nhl-82-0-three.vercel.app
+          nhl82.vercel.app
         </div>
       </div>
     </div>
