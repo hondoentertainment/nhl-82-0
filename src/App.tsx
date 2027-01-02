@@ -11,7 +11,8 @@ import { HowToPlay } from './components/HowToPlay';
 import { Leaderboard } from './components/Leaderboard';
 import { ResultCard } from './components/ResultCard';
 import { SeasonReveal } from './components/SeasonReveal';
-import { GameProvider, useGame } from './state/gameStore';
+import { useGame } from './state/gameContext';
+import { GameProvider } from './state/gameStore';
 
 function ScreenRouter() {
   const { state } = useGame();

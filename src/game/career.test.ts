@@ -20,6 +20,7 @@ const sampleResult = {
   weakestSlot: null,
   toughnessScore: 800,
   tape: [],
+  chase: { games: [], perfectStart: 12, firstLoss: { game: 13, opponent: 'Bruins' }, bestStreak: 14 },
 };
 
 describe('career', () => {

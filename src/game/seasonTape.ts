@@ -1,7 +1,6 @@
 import { POSITIONS, SEASON_GAMES } from '../config/constants';
-import { FRANCHISES } from '../data/franchises';
-import type { RosterSlot, SeasonTapeGame, TapeKind } from '../types/game';
-import { hashString, mulberry32, pickRandom } from './rng';
+import type { RosterSlot, SeasonGame, SeasonTapeGame, TapeKind } from '../types/game';
+import { hashString, mulberry32 } from './rng';
 
 export const TAPE_MIN = 5;
 export const TAPE_MAX = 8;
@@ -19,14 +18,6 @@ function clamp(n: number, min: number, max: number): number {
 
 function intIn(rand: () => number, min: number, max: number): number {
   return min + Math.floor(rand() * (max - min + 1));
-}
-
-function opponentPool(roster: RosterSlot[]) {
-  const own = new Set(
-    roster.map((s) => s.player?.franchiseId).filter((id): id is string => Boolean(id)),
-  );
-  const away = FRANCHISES.filter((f) => !own.has(f.id));
-  return away.length ? away : FRANCHISES;
 }
 
 function pickKinds(count: number, winPct: number): TapeKind[] {
@@ -82,39 +73,33 @@ export function formatTapeLine(game: SeasonTapeGame): string {
   return `Game ${game.game} · ${game.gf}-${game.ga} ${label} vs ${game.opponent}`;
 }
 
-export function buildSeasonTape(roster: RosterSlot[], wins: number): SeasonTapeGame[] {
+/** A handful of headline games, the first loss always among them. */
+export function buildSeasonTape(roster: RosterSlot[], season: SeasonGame[]): SeasonTapeGame[] {
   const filled = roster.filter((s) => s.player).length;
   if (filled === 0) return [];
 
   const ids = roster.map((s) => s.player?.id ?? '-').join('|');
+  const wins = season.filter((g) => g.won).length;
   const rand = mulberry32(hashString(`nhl820-tape-${ids}-${wins}`));
-  const winPct = clamp(wins / SEASON_GAMES, 0, 1);
+  const winPct = wins / SEASON_GAMES;
 
   const count =
     filled < POSITIONS.length
       ? clamp(filled + 1, 2, TAPE_MIN)
       : TAPE_MIN + Math.floor(rand() * (TAPE_MAX - TAPE_MIN + 1));
 
-  const games = pickGameNumbers(count, rand);
+  const numbers = pickGameNumbers(count, rand);
+  const firstLoss = season.findIndex((g) => !g.won) + 1;
+  if (firstLoss > 0 && !numbers.includes(firstLoss)) {
+    const gap = (n: number) => Math.abs(n - firstLoss);
+    numbers.splice(numbers.indexOf(numbers.reduce((a, b) => (gap(b) < gap(a) ? b : a))), 1, firstLoss);
+  }
   const kinds = pickKinds(count, winPct);
-  const opponents = opponentPool(roster);
 
-  return games.map((game, i) => {
-    const kind = kinds[i]!;
-    const won =
-      kind === 'blowout'
-        ? winPct >= 0.48 || rand() < winPct
-        : kind === 'shutout'
-          ? winPct >= 0.4 || rand() < winPct
-          : rand() < Math.max(0.18, winPct);
-    const { gf, ga } = scoreFor(kind, won, rand);
-    return {
-      game,
-      kind,
-      gf,
-      ga,
-      opponent: pickRandom(opponents, rand).shortName,
-      won,
-    };
+  return numbers.map((game, i) => {
+    const { won, opponent } = season[game - 1]!;
+    // A strong team loses close ones.
+    const kind = !won && winPct >= 0.5 && kinds[i] !== 'overtime' ? 'one-goal' : kinds[i]!;
+    return { game, kind, ...scoreFor(kind, won, rand), opponent, won };
   });
 }

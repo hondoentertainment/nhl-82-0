@@ -3,11 +3,6 @@ import { openApp, playFullDraft } from './helpers';
 
 test.describe('career and challenge', () => {
   test('ranks two browsers on the same rematch board', async ({ browser }) => {
-    test.skip(
-      !process.env.PLAYWRIGHT_BASE_URL,
-      'Needs live /api/challenge-board (set PLAYWRIGHT_BASE_URL)',
-    );
-
     const host = await browser.newContext();
     const guest = await browser.newContext();
     const hostPage = await host.newPage();
@@ -52,7 +47,7 @@ test.describe('career and challenge', () => {
     await expect(page.getByTestId('cup-run')).toBeVisible();
     await expect(page.getByTestId('rematch-board')).toBeVisible();
     await expect(page.getByTestId('rematch-list')).toContainText(
-      process.env.PLAYWRIGHT_BASE_URL ? /\d+-\d+/ : 'You',
+      /\d+-\d+/,
     );
     await page.getByRole('button', { name: 'Career' }).click();
     await expect(page.getByTestId('career')).toBeVisible();

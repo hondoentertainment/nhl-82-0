@@ -1,5 +1,6 @@
+import type { Position } from '../config/constants';
 import { FRANCHISE_BY_ID } from '../data/franchises';
-import type { Player, RosterSlot } from '../types/game';
+import type { Player, RosterSlot, SpinResult } from '../types/game';
 
 export interface ChemistryResult {
   bonus: number;
@@ -58,4 +59,50 @@ export function lineChemistry(roster: RosterSlot[]): ChemistryResult {
   }
 
   return { bonus: Math.min(bonus, 0.06), notes: notes.slice(0, 3) };
+}
+
+const FORWARD: Position[] = ['LW', 'C', 'RW'];
+const DEFENCE: Position[] = ['LD', 'RD'];
+
+/**
+ * What this spin could do for line chemistry, said before the pick is made.
+ * Everyone in a spin shares its club and decade, so it gives away nothing about
+ * how good any of them are and is safe in Ice IQ.
+ */
+export function chemistryHints(
+  roster: RosterSlot[],
+  spin: SpinResult,
+  available: Player[],
+  locks: { club?: boolean; decade?: boolean } = {},
+): string[] {
+  const club = FRANCHISE_BY_ID[spin.franchiseId]?.shortName ?? spin.franchiseId;
+
+  const hintFor = (positions: Position[], whole: string): string | null => {
+    const slots = roster.filter((s) => positions.includes(s.position));
+    const drafted = slots.flatMap((s) => (s.player ? [s.player] : []));
+    const open = slots.filter((s) => !s.player).map((s) => s.position);
+    if (!drafted.length || !available.some((p) => p.positions.some((pos) => open.includes(pos)))) {
+      return null;
+    }
+    const completes = open.length === 1;
+    const clubmates = drafted.filter((p) => p.franchiseId === spin.franchiseId);
+    if (clubmates.length && !locks.club) {
+      return completes && clubmates.length === drafted.length
+        ? `completes an all-${club} ${whole}`
+        : `shares the ${club} sweater with ${clubmates.map((p) => p.name).join(' and ')}`;
+    }
+    if (!locks.decade && drafted.every((p) => p.decade === spin.decade)) {
+      return completes
+        ? `completes an all-${spin.decade} ${whole}`
+        : `keeps your ${whole} in the ${spin.decade}`;
+    }
+    return null;
+  };
+
+  const forward = hintFor(FORWARD, 'first line');
+  const defence = hintFor(DEFENCE, 'D-pair');
+  return [
+    ...(forward ? [`A forward here ${forward}.`] : []),
+    ...(defence ? [`A defenceman here ${defence}.`] : []),
+  ];
 }

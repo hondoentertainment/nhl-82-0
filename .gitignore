@@ -10,4 +10,4 @@ blob-report
 .vercel
 *.tsbuildinfo
 .env*.local
-api/verify.bundle.js
+api/board.bundle.js

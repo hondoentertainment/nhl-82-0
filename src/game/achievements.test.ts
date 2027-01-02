@@ -22,6 +22,7 @@ describe('achievements', () => {
         weakestSlot: null,
         toughnessScore: 700,
         tape: [],
+        chase: { games: [], perfectStart: 12, firstLoss: { game: 13, opponent: 'Bruins' }, bestStreak: 14 },
       },
       rosterPlayers: [],
       career: loadCareer(),
@@ -29,5 +30,8 @@ describe('achievements', () => {
     expect(newly).toContain('first_season');
     expect(newly).toContain('playoffs');
     expect(newly).toContain('contender');
+    expect(newly).toContain('perfect_start_10');
+    expect(newly).not.toContain('perfect_start_25');
+    expect(newly).not.toContain('win_streak_20');
   });
 });

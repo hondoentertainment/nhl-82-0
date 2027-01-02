@@ -8,7 +8,7 @@ import { isDailyCompletedToday, loadDailyRecord, utcDateKey } from '../game/dail
 import { formatSalary, SALARY_CAP_M } from '../game/salary';
 import { MODE_LABELS, ROUNDS } from '../config/constants';
 import { clearDraft, loadDraft, loadOpenDrafts } from '../game/draftSave';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 import { DailyHistoryStrip } from './DailyHistory';
 import { DisplayNameField } from './DisplayNameField';
 import { InstallTip } from './InstallTip';
@@ -22,16 +22,15 @@ export function Home() {
   const streak = displayDailyStreak(career);
   const dailyDraft = loadDraft('daily');
   const [openDrafts, setOpenDrafts] = useState(loadOpenDrafts);
-  const [challengeCode, setChallengeCode] = useState('');
+  const [linkedCode] = useState(() => parseChallengeFromLocation());
+  const [challengeCode, setChallengeCode] = useState(linkedCode ?? '');
   const [challengeError, setChallengeError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fromUrl = parseChallengeFromLocation();
-    if (!fromUrl) return;
-    setChallengeCode(fromUrl);
-    startGame('challenge', undefined, fromUrl);
+    if (!linkedCode) return;
+    startGame('challenge', undefined, linkedCode);
     history.replaceState(null, '', window.location.pathname);
-  }, [startGame]);
+  }, [linkedCode, startGame]);
 
   const joinChallenge = () => {
     const code = challengeCode.trim().toUpperCase();

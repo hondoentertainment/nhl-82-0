@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchChallengeBoard, type ChallengeBoardEntry } from '../game/challengeBoard';
 import { loadRematch, recordRematch } from '../game/rematch';
 
@@ -12,38 +12,36 @@ export function RematchBoard({
   refreshKey?: string;
   emptyHint?: string;
 }) {
-  const [remote, setRemote] = useState<ChallengeBoardEntry[]>([]);
-  const [remoteError, setRemoteError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [tick, setTick] = useState(0);
-  const local = useMemo(() => loadRematch(code), [code, tick]);
+  const [board, setBoard] = useState<{
+    code: string;
+    entries: ChallengeBoardEntry[];
+    error?: string;
+  } | null>(null);
+  const loading = board?.code !== code;
+  const remote = loading ? [] : board.entries;
+  const remoteError = loading ? null : board.error;
+  // Read on every render: adding a friend or finishing a run changes it.
+  const local = loadRematch(code);
   const [label, setLabel] = useState('');
   const [wins, setWins] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     void fetchChallengeBoard(code).then((res) => {
-      if (cancelled) return;
-      setRemote(res.entries);
-      setRemoteError(res.error ?? null);
-      setLoading(false);
+      if (!cancelled) setBoard({ code, ...res });
     });
     return () => {
       cancelled = true;
     };
   }, [code, refreshKey]);
 
+  // Scores typed in for a friend have no roster and are only ever on this device.
+  const typedIn = local.filter((e) => !e.rosterNames.length);
   const entries = remote.length
-    ? remote.map((e) => ({
-        id: e.id,
-        wins: e.wins,
-        losses: e.losses,
-        gradeLabel: e.gradeLabel,
-        rosterNames: e.rosterNames,
-        label: e.displayName ?? '',
-      }))
+    ? [...remote.map((e) => ({ ...e, label: e.displayName ?? '' })), ...typedIn].sort(
+        (a, b) => b.wins - a.wins,
+      )
     : local;
 
   const addFriend = () => {
@@ -66,7 +64,6 @@ export function RematchBoard({
     setLabel('');
     setWins('');
     setError(null);
-    setTick((t) => t + 1);
   };
 
   return (
@@ -87,6 +84,7 @@ export function RematchBoard({
                   {e.wins}-{e.losses}
                 </strong>{' '}
                 · {e.gradeLabel}
+                {'perfectStart' in e && !!e.perfectStart && <> · started {e.perfectStart}-0</>}
                 {e.label && (
                   <div style={{ fontSize: '0.85rem', marginTop: 2 }}>{e.label}</div>
                 )}

@@ -1,56 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import { canvasToPngBlob, drawShareCard } from '../game/shareCard';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { canvasToPngBlob, drawShareCard, type ShareCardInput } from '../game/shareCard';
 
-export function ShareCard(props: {
-  wins: number;
-  losses: number;
-  gradeLabel: string;
-  modeLabel: string;
-  rosterNames: string[];
-  challengeCode?: string | null;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+export function ShareCard({
+  wins,
+  losses,
+  gradeLabel,
+  modeLabel,
+  rosterNames,
+  chase,
+  sharedDraft,
+  challengeCode,
+}: ShareCardInput) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const roster = rosterNames.join('|');
+
+  const canvas = useMemo(
+    () =>
+      drawShareCard({
+        wins,
+        losses,
+        gradeLabel,
+        modeLabel,
+        rosterNames: roster.split('|'),
+        chase,
+        sharedDraft,
+        challengeCode,
+      }),
+    [wins, losses, gradeLabel, modeLabel, roster, chase, sharedDraft, challengeCode],
+  );
 
   useEffect(() => {
-    const canvas = drawShareCard(props);
-    canvasRef.current = canvas;
-    const host = document.getElementById('share-card-preview');
-    if (host) {
-      host.replaceChildren(canvas);
-      canvas.style.width = '100%';
-      canvas.style.height = 'auto';
-      canvas.style.borderRadius = '12px';
-      canvas.style.display = 'block';
-    }
-  }, [
-    props.wins,
-    props.losses,
-    props.gradeLabel,
-    props.modeLabel,
-    props.rosterNames.join('|'),
-    props.challengeCode,
-  ]);
+    hostRef.current?.replaceChildren(canvas);
+  }, [canvas]);
 
   const download = async () => {
-    const canvas = canvasRef.current ?? drawShareCard(props);
     const blob = await canvasToPngBlob(canvas);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `82-0-${props.wins}-${props.losses}.png`;
+    a.download = `82-0-${wins}-${losses}.png`;
     a.click();
     URL.revokeObjectURL(url);
     setStatus('Image downloaded.');
   };
 
   const shareNative = async () => {
-    const canvas = canvasRef.current ?? drawShareCard(props);
     const blob = await canvasToPngBlob(canvas);
-    const file = new File([blob], `82-0-${props.wins}-${props.losses}.png`, {
+    const file = new File([blob], `82-0-${wins}-${losses}.png`, {
       type: 'image/png',
     });
-    const text = `82-0 · ${props.wins}-${props.losses} · ${props.gradeLabel}`;
+    const text = `82-0 · ${wins}-${losses} · ${gradeLabel}`;
     try {
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ title: '82-0', text, files: [file] });
@@ -70,7 +70,13 @@ export function ShareCard(props: {
 
   return (
     <div>
-      <div id="share-card-preview" aria-label="Share card preview" />
+      <div
+        ref={hostRef}
+        className="share-card-preview"
+        data-testid="share-card"
+        role="img"
+        aria-label={`Share card: ${wins}-${losses}, ${gradeLabel}`}
+      />
       <div className="btn-row" style={{ marginTop: '1rem' }}>
         <button type="button" className="btn btn-primary" onClick={shareNative}>
           Share image

@@ -1,4 +1,6 @@
 import { POSITIONS } from '../config/constants';
+import type { SeasonChase } from '../types/game';
+import { chaseHeadline } from './schedule';
 
 export interface ShareCardInput {
   wins: number;
@@ -6,8 +8,13 @@ export interface ShareCardInput {
   gradeLabel: string;
   modeLabel: string;
   rosterNames: string[];
+  chase: SeasonChase;
+  /** Everyone gets these spins, so the card must not show who was picked. */
+  sharedDraft?: boolean;
   challengeCode?: string | null;
 }
+
+const STRIP = { x: 430, y: 196, columns: 41, pitch: 17, width: 13, height: 30, row: 42 };
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -41,26 +48,6 @@ export function drawShareCard(input: ShareCardInput): HTMLCanvasElement {
   grad.addColorStop(1, '#163a55');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1200, 630);
-
-  ctx.strokeStyle = 'rgba(200, 16, 46, 0.45)';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(400, 285);
-  ctx.lineTo(1120, 285);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(47, 111, 237, 0.4)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(400, 180);
-  ctx.lineTo(1120, 180);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(232, 244, 255, 0.22)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(980, 285, 88, 0, Math.PI * 2);
-  ctx.stroke();
 
   ctx.fillStyle = '#d4a84b';
   ctx.font = '600 26px Oswald, Impact, sans-serif';
@@ -104,8 +91,30 @@ export function drawShareCard(input: ShareCardInput): HTMLCanvasElement {
     ctx.textAlign = 'left';
   }
 
+  input.chase.games.forEach((game, i) => {
+    const x = STRIP.x + (i % STRIP.columns) * STRIP.pitch;
+    const y = STRIP.y + Math.floor(i / STRIP.columns) * STRIP.row;
+    // A loss is a short red stub, so it reads without the colour too.
+    const height = game.won ? STRIP.height : STRIP.height / 2;
+    ctx.fillStyle = i < input.chase.perfectStart ? '#d4a84b' : game.won ? '#7fb2d6' : '#e0334f';
+    ctx.fillRect(x, y + STRIP.height - height, STRIP.width, height);
+  });
+  ctx.fillStyle = '#f4fbff';
+  ctx.font = '600 30px Oswald, Impact, sans-serif';
+  ctx.fillText(chaseHeadline(input.chase), STRIP.x, 330, 690);
+  ctx.fillStyle = '#c9dcea';
+  ctx.font = '600 24px Barlow, sans-serif';
+  ctx.fillText(`Best streak: ${input.chase.bestStreak} straight wins`, STRIP.x, 368);
+
+  if (input.sharedDraft) {
+    ctx.fillStyle = '#f4fbff';
+    ctx.font = '700 44px Oswald, Impact, sans-serif';
+    ctx.fillText('Same spins for everyone. Your turn.', 72, 510);
+  }
+
   const tileWidth = 340;
-  input.rosterNames.forEach((name, i) => {
+  const names = input.sharedDraft ? [] : input.rosterNames;
+  names.forEach((name, i) => {
     const x = 72 + (i % 3) * (tileWidth + 18);
     const y = 446 + Math.floor(i / 3) * 66;
     ctx.fillStyle = 'rgba(4, 16, 24, 0.6)';
@@ -120,7 +129,7 @@ export function drawShareCard(input: ShareCardInput): HTMLCanvasElement {
   });
 
   ctx.fillStyle = 'rgba(201, 220, 234, 0.65)';
-  ctx.font = '500 20px Barlow, sans-serif';
+  ctx.font = '600 20px Barlow, sans-serif';
   ctx.fillText('Can you go 82-0?  nhl82.vercel.app', 72, 606);
 
   return canvas;

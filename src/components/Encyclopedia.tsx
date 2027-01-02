@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DECADES, type Decade } from '../config/constants';
 import { FRANCHISES } from '../data/franchises';
 import { allPlayers, ensurePool, isPoolLoaded } from '../data/pool';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 import type { Player } from '../types/game';
 
 function formatSkater(p: Player): string {

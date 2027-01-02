@@ -559,7 +559,11 @@ a {
 
 .reveal-stage {
   text-align: center;
-  padding: var(--space-7) 0;
+  padding: var(--space-7) var(--space-5);
+}
+
+.reveal-stage .btn {
+  margin-top: var(--space-4);
 }
 
 .win-counter {
@@ -568,6 +572,79 @@ a {
   font-weight: 700;
   letter-spacing: -0.03em;
   margin: var(--space-3) 0;
+}
+
+.win-counter[data-perfect='true'] {
+  color: var(--gold-soft);
+}
+
+.win-counter-losses {
+  opacity: 0.45;
+}
+
+.season-strip {
+  display: grid;
+  grid-template-columns: repeat(41, 1fr);
+  gap: 4px 2px;
+  width: 100%;
+  max-width: 560px;
+  margin: var(--space-4) auto 0;
+}
+
+.season-strip span {
+  height: 18px;
+  border-radius: 1px;
+  background: rgba(232, 244, 255, 0.1);
+}
+
+.season-strip span[data-state='perfect'] {
+  background: var(--gold);
+}
+
+.season-strip span[data-state='won'] {
+  background: #7fb2d6;
+}
+
+/* Short as well as red, so a loss does not rely on colour. */
+.season-strip span[data-state='lost'] {
+  height: 9px;
+  align-self: end;
+  background: #e0334f;
+}
+
+.reveal-line {
+  min-height: 1.5em;
+  margin: var(--space-3) 0 0;
+  font-weight: 600;
+}
+
+.chase-streak {
+  margin: var(--space-1) 0 0;
+  color: var(--cream);
+  font-size: 0.95rem;
+}
+
+.chemistry-hint {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-md);
+  background: rgba(212, 168, 75, 0.1);
+}
+
+.chemistry-hint strong {
+  color: var(--gold-soft);
+}
+
+.chemistry-hint p {
+  margin: var(--space-1) 0 0;
+}
+
+.share-card-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
 }
 
 .grade-tag {
@@ -696,7 +773,7 @@ a {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--space-2);
 }
 

@@ -8,6 +8,9 @@ export type AchievementId =
   | 'contender'
   | 'dynasty'
   | 'perfection'
+  | 'perfect_start_10'
+  | 'perfect_start_25'
+  | 'win_streak_20'
   | 'first_daily'
   | 'daily_streak_3'
   | 'daily_streak_7'
@@ -54,6 +57,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'perfection',
     title: '82-0',
     description: 'Complete a perfect season.',
+  },
+  {
+    id: 'perfect_start_10',
+    title: 'Out of the Gate',
+    description: 'Win your first 10 games of a season.',
+  },
+  {
+    id: 'perfect_start_25',
+    title: 'Still Perfect',
+    description: 'Win your first 25 games of a season.',
+  },
+  {
+    id: 'win_streak_20',
+    title: 'Unbeatable',
+    description: 'Win 20 in a row at any point in a season.',
   },
   {
     id: 'first_daily',
@@ -183,6 +201,10 @@ export function evaluateAchievements(input: EvaluateAchievementsInput): Achievem
   if (GRADE_RANK[input.result.gradeId] >= GRADE_RANK.contender) unlock('contender');
   if (GRADE_RANK[input.result.gradeId] >= GRADE_RANK.dynasty) unlock('dynasty');
   if (input.result.gradeId === 'perfection') unlock('perfection');
+
+  if (input.result.chase.perfectStart >= 10) unlock('perfect_start_10');
+  if (input.result.chase.perfectStart >= 25) unlock('perfect_start_25');
+  if (input.result.chase.bestStreak >= 20) unlock('win_streak_20');
 
   if (input.mode === 'daily') unlock('first_daily');
   if (input.career.dailyStreak >= 3) unlock('daily_streak_3');

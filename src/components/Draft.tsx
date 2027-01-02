@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ROUNDS } from '../config/constants';
+import { chemistryHints } from '../game/chemistry';
 import {
   allowsRedraw,
   canRespinEmptyPool,
@@ -8,7 +9,7 @@ import {
   emptyPoolKind,
 } from '../game/draftRules';
 import { formatSalary, playerSalary } from '../game/salary';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 import { PlayerPicker } from './PlayerPicker';
 import { RosterBoard } from './RosterBoard';
 import { SpinReels } from './SpinReels';
@@ -42,6 +43,17 @@ export function Draft() {
     if (state.mode !== 'salary' || salaryLimit == null) return availablePlayers.length;
     return availablePlayers.filter((p) => playerSalary(p) <= salaryLimit).length;
   }, [availablePlayers, salaryLimit, state.mode]);
+
+  const chemistry = useMemo(
+    () =>
+      state.spin
+        ? chemistryHints(state.roster, state.spin, availablePlayers, {
+            club: !!state.lockedFranchiseId,
+            decade: !!state.lockedDecade,
+          })
+        : [],
+    [availablePlayers, state.lockedDecade, state.lockedFranchiseId, state.roster, state.spin],
+  );
 
   const poolKind = emptyPoolKind({
     mode: state.mode,
@@ -161,6 +173,14 @@ export function Draft() {
                 >
                   Skip decade ({state.decadeSkips})
                 </button>
+              </div>
+            )}
+            {chemistry.length > 0 && (
+              <div className="chemistry-hint" data-testid="chemistry-hint">
+                <strong>Chemistry</strong>
+                {chemistry.map((hint) => (
+                  <p key={hint}>{hint}</p>
+                ))}
               </div>
             )}
             <p className="section-label">Select your player</p>
