@@ -4,10 +4,10 @@
   "outputDirectory": "dist",
   "functions": {
     "api/daily.ts": {
-      "includeFiles": "api/verify.bundle.js"
+      "includeFiles": "api/board.bundle.js"
     },
     "api/challenge-board.ts": {
-      "includeFiles": "api/verify.bundle.js"
+      "includeFiles": "api/board.bundle.js"
     }
   },
   "rewrites": [

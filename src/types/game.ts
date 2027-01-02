@@ -69,6 +69,21 @@ export interface SeasonTapeGame {
   won: boolean;
 }
 
+export interface SeasonGame {
+  won: boolean;
+  opponent: string;
+}
+
+/** How the 82 went, game by game. */
+export interface SeasonChase {
+  games: SeasonGame[];
+  /** Games won before the first loss. */
+  perfectStart: number;
+  firstLoss: { game: number; opponent: string } | null;
+  /** Longest run of wins at any point. */
+  bestStreak: number;
+}
+
 export interface SeasonResult {
   wins: number;
   losses: number;
@@ -81,6 +96,7 @@ export interface SeasonResult {
   weakestSlot: Position | null;
   toughnessScore: number;
   tape: SeasonTapeGame[];
+  chase: SeasonChase;
   chemistryBonus?: number;
   chemistryNotes?: string[];
   cup?: CupResult;

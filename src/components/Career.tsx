@@ -8,7 +8,7 @@ import {
 import { displayDailyStreak, loadCareer } from '../game/career';
 import { formatGameLogDate, loadGameLog } from '../game/gameLog';
 import { formatTapeLine } from '../game/seasonTape';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 import { DailyHistoryStrip } from './DailyHistory';
 import { DisplayNameField } from './DisplayNameField';
 
@@ -58,6 +58,16 @@ export function Career() {
           <span className="stat-label">Avg wins</span>
         </div>
         <div className="stat-tile">
+          <span className="stat-value" data-testid="career-perfect-start">
+            {career.bestPerfectStart ? `${career.bestPerfectStart}-0` : '—'}
+          </span>
+          <span className="stat-label">Best start</span>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-value">{career.bestWinStreak || '—'}</span>
+          <span className="stat-label">Most wins in a row</span>
+        </div>
+        <div className="stat-tile">
           <span className="stat-value" data-testid="career-streak">
             {streak}
           </span>
@@ -65,7 +75,7 @@ export function Career() {
         </div>
         <div className="stat-tile">
           <span className="stat-value">{career.bestDailyStreak}</span>
-          <span className="stat-label">Best streak</span>
+          <span className="stat-label">Best daily streak</span>
         </div>
         <div className="stat-tile">
           <span className="stat-value">

@@ -2,6 +2,7 @@ import { POSITIONS, SEASON_GAMES, type GameMode, type Position } from '../config
 import type { Player, RosterSlot, SeasonResult } from '../types/game';
 import { lineChemistry } from './chemistry';
 import { gradeForWins, scoreFromWins } from './grades';
+import { buildSchedule, chaseFromSchedule } from './schedule';
 import { buildSeasonTape } from './seasonTape';
 
 export interface SimOptions {
@@ -181,6 +182,7 @@ export function simulateSeason(
   const wins = winsFromStrength(strength, filled);
   const losses = SEASON_GAMES - wins;
   const grade = gradeForWins(wins);
+  const games = buildSchedule(roster, wins);
   const toughness = rosterToughness(roster);
 
   const sorted = [...ratings].filter((r) => r.player).sort((a, b) => b.rating - a.rating);
@@ -229,7 +231,8 @@ export function simulateSeason(
     bestPickId: best?.player?.id ?? null,
     weakestSlot: worst?.position ?? null,
     toughnessScore: toughness,
-    tape: buildSeasonTape(roster, wins),
+    tape: buildSeasonTape(roster, games),
+    chase: chaseFromSchedule(games),
     chemistryBonus: chem.bonus,
     chemistryNotes: chem.notes,
   };

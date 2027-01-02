@@ -8,6 +8,8 @@ export interface ChallengeBoardEntry {
   rosterNames: string[];
   createdAt: string;
   displayName?: string;
+  /** Games won before the first loss. */
+  perfectStart?: number;
 }
 
 export async function fetchChallengeBoard(code: string): Promise<{

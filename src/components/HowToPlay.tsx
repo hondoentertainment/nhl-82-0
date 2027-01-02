@@ -1,5 +1,5 @@
 import { formatSalary, SALARY_CAP_M } from '../game/salary';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 
 export function HowToPlay() {
   const { setScreen } = useGame();
@@ -28,6 +28,14 @@ export function HowToPlay() {
       <p>
         Each round, a decade and franchise are drawn at random. Pick one available legend from that
         team-era and assign them to an open slot. Six rounds, six legends.
+      </p>
+
+      <h3>The chase</h3>
+      <p>
+        When the sixth pick is in, the 82 play out one game at a time. Gold is your perfect start,
+        and it lasts until the first loss. Early losses are rarer than late ones. The same six
+        players always get the same season. On the Daily and Challenge boards, ties on wins go to
+        the longer perfect start.
       </p>
 
       <h3>Skips, undo, and redraws</h3>
@@ -103,8 +111,9 @@ export function HowToPlay() {
       <p>Balance beats one superstar and empty slots. Incomplete rosters are capped hard.</p>
       <p>
         A PLAYOFF TEAM grade (44+ wins) also runs a four-round Stanley Cup. After the 82, a short
-        season tape lists shutouts, blowouts, one-goal games, and overtime. Matching sweaters on the
-        forward line or D-pair add a small chemistry bonus. Daily and Challenge still score the
+        season tape lists shutouts, blowouts, one-goal games, and overtime. Matching sweaters or
+        decades on the forward line or D-pair add a small chemistry bonus, and the draft tells you
+        when a spin can make one. Daily and Challenge still score the
         82-game record only.
       </p>
     </section>

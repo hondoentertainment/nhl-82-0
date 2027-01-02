@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ROUNDS } from '../config/constants';
+import { chemistryHints } from '../game/chemistry';
 import {
   allowsRedraw,
   canRespinEmptyPool,
@@ -8,7 +9,7 @@ import {
   emptyPoolKind,
 } from '../game/draftRules';
 import { formatSalary, playerSalary } from '../game/salary';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 import { PlayerPicker } from './PlayerPicker';
 import { RosterBoard } from './RosterBoard';
 import { SpinReels } from './SpinReels';
@@ -38,17 +39,28 @@ export function Draft() {
       ? 'Spin franchise'
       : 'Spin franchise + decade';
 
-  const affordableCount = useMemo(() => {
-    if (state.mode !== 'salary' || salaryLimit == null) return availablePlayers.length;
-    return availablePlayers.filter((p) => playerSalary(p) <= salaryLimit).length;
+  const affordable = useMemo(() => {
+    if (state.mode !== 'salary' || salaryLimit == null) return availablePlayers;
+    return availablePlayers.filter((p) => playerSalary(p) <= salaryLimit);
   }, [availablePlayers, salaryLimit, state.mode]);
+
+  const chemistry = useMemo(
+    () =>
+      state.spin
+        ? chemistryHints(state.roster, state.spin, affordable, {
+            club: !!state.lockedFranchiseId,
+            decade: !!state.lockedDecade,
+          })
+        : [],
+    [affordable, state.lockedDecade, state.lockedFranchiseId, state.roster, state.spin],
+  );
 
   const poolKind = emptyPoolKind({
     mode: state.mode,
     hasSpin: !!state.spin,
     spinning: state.spinning,
     availableCount: availablePlayers.length,
-    affordableCount,
+    affordableCount: affordable.length,
   });
   const needsRedraw = canRespinEmptyPool(state.mode, poolKind);
   const showUndo = canUndoLastPick(state.mode);
@@ -161,6 +173,14 @@ export function Draft() {
                 >
                   Skip decade ({state.decadeSkips})
                 </button>
+              </div>
+            )}
+            {chemistry.length > 0 && (
+              <div className="chemistry-hint" data-testid="chemistry-hint">
+                <strong>Chemistry</strong>
+                {chemistry.map((hint) => (
+                  <p key={hint}>{hint}</p>
+                ))}
               </div>
             )}
             <p className="section-label">Select your player</p>

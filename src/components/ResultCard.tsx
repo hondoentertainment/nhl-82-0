@@ -3,34 +3,16 @@ import { ACHIEVEMENT_BY_ID } from '../game/achievements';
 import { trackEvent } from '../game/analytics';
 import { shouldCelebrate } from '../game/celebrate';
 import { challengeShareUrl } from '../game/challenge';
+import { chaseHeadline } from '../game/schedule';
 import { formatTapeLine } from '../game/seasonTape';
-import { useGame } from '../state/gameStore';
+import { buildShareText, isSharedDraft } from '../game/shareText';
+import { useGame } from '../state/gameContext';
 import { Confetti } from './Confetti';
 import { HindsightPanel } from './HindsightPanel';
 import { RematchBoard } from './RematchBoard';
 import { RosterBoard } from './RosterBoard';
+import { SeasonStrip } from './SeasonStrip';
 import { ShareCard } from './ShareCard';
-
-function buildShareText(
-  wins: number,
-  losses: number,
-  grade: string,
-  mode: string,
-  names: string[],
-  challengeCode?: string | null,
-): string {
-  const lines = [
-    `82-0 · ${wins}-${losses} · ${grade}`,
-    `Mode: ${mode}`,
-    names.join(' · '),
-  ];
-  if (challengeCode) {
-    lines.push(`Challenge code: ${challengeCode}`);
-    lines.push(challengeShareUrl(challengeCode));
-  }
-  lines.push('Can you go 82-0?');
-  return lines.join('\n');
-}
 
 export function ResultCard() {
   const { state, goHome, startGame, startEraLock, modeLabel, setScreen, submitToBoard } = useGame();
@@ -40,14 +22,14 @@ export function ResultCard() {
   if (!result) return null;
 
   const names = state.roster.map((s) => s.player?.name ?? '—');
-  const share = buildShareText(
-    result.wins,
-    result.losses,
-    result.gradeLabel,
+  const share = buildShareText({
+    result,
+    mode: state.mode,
     modeLabel,
-    names,
-    state.challengeCode,
-  );
+    rosterNames: names,
+    dateKey: state.dateKey,
+    challengeCode: state.challengeCode,
+  });
 
   const copy = async () => {
     try {
@@ -87,6 +69,13 @@ export function ResultCard() {
           Score {result.score}/1000 · {modeLabel}
           {state.mode === 'tough' ? ` · Toughness ${result.toughnessScore}` : ''}
         </p>
+        <SeasonStrip chase={result.chase} />
+        <p className="reveal-line" data-testid="chase-headline">
+          {chaseHeadline(result.chase)}
+        </p>
+        {result.chase.firstLoss && (
+          <p className="chase-streak">Best streak: {result.chase.bestStreak} straight wins</p>
+        )}
         {state.madeLeaderboard && (
           <p className="toast">You made the local all-time board (70+ Classic wins).</p>
         )}
@@ -237,6 +226,8 @@ export function ResultCard() {
           gradeLabel={result.gradeLabel}
           modeLabel={modeLabel}
           rosterNames={names}
+          chase={result.chase}
+          sharedDraft={isSharedDraft(state.mode)}
           challengeCode={state.challengeCode}
         />
       </div>

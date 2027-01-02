@@ -14,6 +14,7 @@ const sampleResult = {
   bestPickId: null,
   weakestSlot: null,
   toughnessScore: 800,
+  chase: { games: [], perfectStart: 0, firstLoss: null, bestStreak: 0 },
   tape: [
     {
       game: 14,

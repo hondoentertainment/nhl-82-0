@@ -4,7 +4,7 @@ import { previousUtcDateKey } from '../game/career';
 import { utcDateKey } from '../game/daily';
 import { fetchDailyBoard, type GlobalDailyEntry } from '../game/dailyBoard';
 import { loadLeaderboard } from '../game/leaderboard';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 import { RematchBoard } from './RematchBoard';
 
 type Tab = 'classic' | 'daily' | 'yesterday' | 'rematch';
@@ -13,23 +13,24 @@ export function Leaderboard() {
   const { setScreen } = useGame();
   const [tab, setTab] = useState<Tab>('daily');
   const local = loadLeaderboard();
-  const [dailyEntries, setDailyEntries] = useState<GlobalDailyEntry[]>([]);
-  const [dailyError, setDailyError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [board, setBoard] = useState<{
+    dateKey: string;
+    entries: GlobalDailyEntry[];
+    error?: string;
+  } | null>(null);
   const [rematchCode, setRematchCode] = useState('');
   const today = utcDateKey();
   const yesterday = previousUtcDateKey(today);
   const dailyKey = tab === 'yesterday' ? yesterday : today;
+  const loading = board?.dateKey !== dailyKey;
+  const dailyEntries = board?.entries ?? [];
+  const dailyError = board?.error;
 
   useEffect(() => {
     if (tab !== 'daily' && tab !== 'yesterday') return;
     let cancelled = false;
-    setLoading(true);
     void fetchDailyBoard(dailyKey).then((res) => {
-      if (cancelled) return;
-      setDailyEntries(res.entries);
-      setDailyError(res.error ?? null);
-      setLoading(false);
+      if (!cancelled) setBoard({ dateKey: dailyKey, ...res });
     });
     return () => {
       cancelled = true;
@@ -125,6 +126,7 @@ export function Leaderboard() {
                       {e.wins}-{e.losses}
                     </strong>{' '}
                     · {e.gradeLabel}
+                    {!!e.perfectStart && <> · started {e.perfectStart}-0</>}
                     {e.displayName && (
                       <div style={{ fontSize: '0.85rem', marginTop: 2 }}>{e.displayName}</div>
                     )}

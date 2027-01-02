@@ -9,6 +9,8 @@ export interface GlobalDailyEntry {
   rosterNames: string[];
   createdAt: string;
   displayName?: string;
+  /** Games won before the first loss. */
+  perfectStart?: number;
 }
 
 function attemptIdKey(dateKey: string): string {

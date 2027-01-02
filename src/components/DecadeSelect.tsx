@@ -1,6 +1,6 @@
 import { DECADES } from '../config/constants';
 import { decadesWithPlayers } from '../game/spin';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 
 export function DecadeSelect() {
   const { startEraLock, goHome } = useGame();

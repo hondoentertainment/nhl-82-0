@@ -13,6 +13,9 @@ export interface CareerStats {
   bestWins: number;
   bestGradeLabel: string;
   totalWins: number;
+  /** Most games won before a first loss. */
+  bestPerfectStart: number;
+  bestWinStreak: number;
   byMode: Partial<Record<GameMode, ModeCareer>>;
   dailyStreak: number;
   bestDailyStreak: number;
@@ -26,6 +29,8 @@ function emptyCareer(): CareerStats {
     bestWins: 0,
     bestGradeLabel: '—',
     totalWins: 0,
+    bestPerfectStart: 0,
+    bestWinStreak: 0,
     byMode: {},
     dailyStreak: 0,
     bestDailyStreak: 0,
@@ -127,6 +132,8 @@ export function recordCareerResult(input: RecordCareerInput): CareerStats {
         ? input.result.gradeLabel
         : career.bestGradeLabel,
     totalWins: career.totalWins + input.result.wins,
+    bestPerfectStart: Math.max(career.bestPerfectStart, input.result.chase.perfectStart),
+    bestWinStreak: Math.max(career.bestWinStreak, input.result.chase.bestStreak),
     byMode: { ...career.byMode, [input.mode]: nextMode },
     ...dailyPatch,
     updatedAt: new Date().toISOString(),

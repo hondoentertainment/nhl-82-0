@@ -1,6 +1,6 @@
 import { FRANCHISES } from '../data/franchises';
 import { decadesForFranchise } from '../game/spin';
-import { useGame } from '../state/gameStore';
+import { useGame } from '../state/gameContext';
 
 export function FranchiseSelect() {
   const { startGame, goHome } = useGame();
