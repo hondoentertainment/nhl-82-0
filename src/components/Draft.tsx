@@ -39,20 +39,20 @@ export function Draft() {
       ? 'Spin franchise'
       : 'Spin franchise + decade';
 
-  const affordableCount = useMemo(() => {
-    if (state.mode !== 'salary' || salaryLimit == null) return availablePlayers.length;
-    return availablePlayers.filter((p) => playerSalary(p) <= salaryLimit).length;
+  const affordable = useMemo(() => {
+    if (state.mode !== 'salary' || salaryLimit == null) return availablePlayers;
+    return availablePlayers.filter((p) => playerSalary(p) <= salaryLimit);
   }, [availablePlayers, salaryLimit, state.mode]);
 
   const chemistry = useMemo(
     () =>
       state.spin
-        ? chemistryHints(state.roster, state.spin, availablePlayers, {
+        ? chemistryHints(state.roster, state.spin, affordable, {
             club: !!state.lockedFranchiseId,
             decade: !!state.lockedDecade,
           })
         : [],
-    [availablePlayers, state.lockedDecade, state.lockedFranchiseId, state.roster, state.spin],
+    [affordable, state.lockedDecade, state.lockedFranchiseId, state.roster, state.spin],
   );
 
   const poolKind = emptyPoolKind({
@@ -60,7 +60,7 @@ export function Draft() {
     hasSpin: !!state.spin,
     spinning: state.spinning,
     availableCount: availablePlayers.length,
-    affordableCount,
+    affordableCount: affordable.length,
   });
   const needsRedraw = canRespinEmptyPool(state.mode, poolKind);
   const showUndo = canUndoLastPick(state.mode);

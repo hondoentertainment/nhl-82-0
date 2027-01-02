@@ -75,6 +75,8 @@ export function chemistryHints(
   available: Player[],
   locks: { club?: boolean; decade?: boolean } = {},
 ): string[] {
+  // With the club locked every line is all one club, which is the whole bonus.
+  if (locks.club) return [];
   const club = FRANCHISE_BY_ID[spin.franchiseId]?.shortName ?? spin.franchiseId;
 
   const hintFor = (positions: Position[], whole: string): string | null => {
@@ -86,7 +88,7 @@ export function chemistryHints(
     }
     const completes = open.length === 1;
     const clubmates = drafted.filter((p) => p.franchiseId === spin.franchiseId);
-    if (clubmates.length && !locks.club) {
+    if (clubmates.length) {
       return completes && clubmates.length === drafted.length
         ? `completes an all-${club} ${whole}`
         : `shares the ${club} sweater with ${clubmates.map((p) => p.name).join(' and ')}`;

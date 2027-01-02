@@ -74,6 +74,6 @@ describe('chemistryHints', () => {
   it('stays quiet when nobody available fits, or the mode locks the link in', () => {
     const roster = rosterWith({ C: centre });
     expect(chemistryHints(roster, edm80, here.filter((p) => p.goalie))).toEqual([]);
-    expect(chemistryHints(roster, edm80, here, { club: true, decade: true })).toEqual([]);
+    expect(chemistryHints(roster, edm80, here, { club: true })).toEqual([]);
   });
 });
