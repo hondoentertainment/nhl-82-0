@@ -132,6 +132,39 @@ describe('daily board', () => {
     expect((await other('GET', { date: today })).body.entries).toHaveLength(4);
   });
 
+  it('remembers an attempt that is not in the top 100', async () => {
+    const entries = Array.from({ length: 100 }, (_, i) => ({
+      id: `top${i}`,
+      wins: 82,
+      losses: 0,
+      gradeLabel: 'PERFECTION',
+      rosterNames: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }));
+    blob.blobs.set(`daily-boards/${today}.json`, {
+      text: JSON.stringify({ dateKey: today, entries }),
+      etag: '"seed"',
+    });
+    const call = client('daily');
+    const first = await call('POST', post('late', 0));
+    expect(first.body.rank).toBe(101);
+    expect((await call('POST', post('late', 3))).body).toEqual(first.body);
+    expect((await call('GET', { date: today })).body.entries).toHaveLength(100);
+  });
+
+  it('never saves two versions of a blob with the same size', async () => {
+    const store = createBoardStore(blob.sdk, noWait);
+    const sizes: number[] = [];
+    for (const value of ['"long value"', '"abc"', '"xyz"', '"a longer value"']) {
+      await store.update('x.json', () => value);
+      const saved = blob.blobs.get('x.json')!.text;
+      expect(JSON.parse(saved)).toBe(JSON.parse(value));
+      sizes.push(saved.length);
+    }
+    expect(new Set(sizes).size).toBe(4);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+  });
+
   it('rejects closed dates, bad ids and runs that could not have been drafted', async () => {
     const call = client('daily');
     const good = post('x');

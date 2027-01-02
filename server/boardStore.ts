@@ -52,6 +52,14 @@ function plainEtag(etag: string | null | undefined): string {
   return (etag ?? '').replace(/^W\//, '').replaceAll('"', '');
 }
 
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+
+/** Pads JSON with trailing spaces, so each version of a blob is longer than the last. */
+function longerThan(previous: string | undefined, next: string): string {
+  const short = previous === undefined ? 0 : byteLength(previous) + 1 - byteLength(next);
+  return short > 0 ? next + ' '.repeat(short) : next;
+}
+
 export function createBoardStore(sdk: BlobSdk, pause: (ms: number) => Promise<void> = wait) {
   const load = sdk.fetch ?? fetch;
   /** What this instance last wrote. Saves waiting for the CDN to catch up with it. */
@@ -79,10 +87,11 @@ export function createBoardStore(sdk: BlobSdk, pause: (ms: number) => Promise<vo
     const res = await load(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Board read failed (${res.status})`);
     const text = await res.text();
-    // The CDN can serve an overwritten blob for up to a minute.
+    // The CDN can serve an overwritten blob for up to a minute. Its etag may be
+    // written differently, so size decides too: `update` never saves the same size twice.
     const fresh =
       plainEtag(res.headers.get('etag')) === plainEtag(meta.etag) ||
-      new TextEncoder().encode(text).length === meta.size;
+      byteLength(text) === meta.size;
     return { text, etag: meta.etag, fresh };
   }
 
@@ -111,7 +120,7 @@ export function createBoardStore(sdk: BlobSdk, pause: (ms: number) => Promise<vo
     },
 
     /**
-     * Read, change and save a blob without losing a change made at the same time.
+     * Read, change and save a JSON blob without losing a change made at the same time.
      * `change` may run more than once; return null from it to save nothing.
      */
     async update(path: string, change: (text: string | null) => string | null): Promise<void> {
@@ -120,7 +129,8 @@ export function createBoardStore(sdk: BlobSdk, pause: (ms: number) => Promise<vo
         const current = await read(path);
         if (current && !current.fresh) continue;
         const next = change(current?.text ?? null);
-        if (next === null || (await write(path, next, current?.etag ?? null))) return;
+        if (next === null) return;
+        if (await write(path, longerThan(current?.text, next), current?.etag ?? null)) return;
       }
       throw new BoardBusyError();
     },

@@ -26,7 +26,9 @@ interface BoardEntry {
 type Json = Record<string, unknown>;
 type Reply = { status: number; body: Json };
 
-const DAILY_MAX = 100;
+const DAILY_SHOWN = 100;
+/** Far more than are shown, so a player outside the top 100 still gets only one attempt. */
+const DAILY_KEPT = 2000;
 const CHALLENGE_MAX = 50;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -131,7 +133,7 @@ async function getDaily(query: Json, store: BoardStore): Promise<Reply> {
   const dateKey = String(query.date ?? '');
   if (!DATE_RE.test(dateKey)) return reject('Invalid date');
   const entries = dailyEntries(await store.readText(dailyPath(dateKey)), dateKey);
-  return reply(200, { dateKey, entries: publicEntries(entries, DAILY_MAX) });
+  return reply(200, { dateKey, entries: publicEntries(entries, DAILY_SHOWN) });
 }
 
 async function postDaily(body: Json, store: BoardStore): Promise<Reply> {
@@ -149,12 +151,12 @@ async function postDaily(body: Json, store: BoardStore): Promise<Reply> {
     // One attempt a day: a repeat post gets the first result back.
     const first = entries.find((e) => e.id === run.id);
     if (first) {
-      result = posted(first, entries, DAILY_MAX);
+      result = posted(first, entries, DAILY_KEPT);
       return null;
     }
     const next = [...entries, run].sort(compareEntries);
-    result = posted(run, next, DAILY_MAX);
-    return JSON.stringify({ dateKey, entries: next.slice(0, DAILY_MAX) });
+    result = posted(run, next, DAILY_KEPT);
+    return JSON.stringify({ dateKey, entries: next.slice(0, DAILY_KEPT) });
   });
   return result!;
 }
